@@ -134,7 +134,11 @@ public class SeriesService(AppDbContext db)
                     current?.TrackName,
                     ConfigurationName.NullIfAbsent(current?.TrackConfigName),
                     counts.Cars,
-                    counts.Drivers);
+                    // An exact distinct-Driver count is a grouped output the accepted ownership
+                    // design releases only through a reviewed catalog (Q9), and this anonymous route
+                    // sits outside the Driver guard. Only synthetic Demo data may show it; elsewhere
+                    // it is withheld (null), never reported as zero.
+                    db.Provenance == DataProvenance.Demo ? counts.Drivers : null);
             })
             .ToList();
     }

@@ -31,7 +31,8 @@ export interface Series {
   trackName: string | null;
   trackConfigName: string | null;
   carCount: number;
-  driverCount: number;
+  /** Withheld (null) outside synthetic Demo data: an exact Driver count is not published. */
+  driverCount: number | null;
 }
 
 export interface TelemetryUploadResult {

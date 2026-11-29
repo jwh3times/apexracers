@@ -80,7 +80,7 @@ function SeriesCard({ s }: { s: Series }) {
                 <div className="text-mono-fluid font-bold">{s.carCount}</div>
               </div>
             )}
-            {s.driverCount > 0 && (
+            {s.driverCount !== null && s.driverCount > 0 && (
               <div>
                 <div
                   className="font-mono uppercase tracking-wider text-on-surface-variant"

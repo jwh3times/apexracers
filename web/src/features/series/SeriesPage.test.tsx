@@ -128,6 +128,23 @@ describe('SeriesPage', () => {
     );
   });
 
+  it('shows no Driver count, and never zero, when the API withholds it', async () => {
+    mockGetSeries.mockResolvedValue([mk({ carCount: 12, driverCount: null })]);
+    renderPage();
+    await waitFor(() => expect(screen.getByText('GT3 Cup')).toBeInTheDocument());
+    expect(screen.getByText('12')).toBeInTheDocument(); // car count still shown
+    expect(screen.queryByText('Drivers')).not.toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+  });
+
+  it('shows no Driver count when the count is zero', async () => {
+    mockGetSeries.mockResolvedValue([mk({ carCount: 12, driverCount: 0 })]);
+    renderPage();
+    await waitFor(() => expect(screen.getByText('GT3 Cup')).toBeInTheDocument());
+    expect(screen.queryByText('Drivers')).not.toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+  });
+
   it('filters by the search box and shows an empty state when nothing matches', async () => {
     mockGetSeries.mockResolvedValue([
       mk({ id: 1, name: 'GT3 Cup' }),
