@@ -34,6 +34,17 @@ describe('HomePage', () => {
     expect(screen.getByText('Telemetry, Decoded')).toBeInTheDocument();
   });
 
+  it('does not suggest that typing a customer ID unlocks anything', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
+    );
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/link your customer\s+ID and go/i);
+    expect(text).toMatch(/Create an account to get started/);
+  });
+
   it('renders percentile mention in hero body copy', () => {
     render(
       <MemoryRouter>
