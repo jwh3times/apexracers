@@ -15,6 +15,17 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.52] - 2026-11-29
+
+### Changed
+
+- The series list no longer reports an exact count of the Drivers racing each series this week,
+  except in the synthetic Demo preview. Outside Demo, `GET /api/series` returns `driverCount: null`
+  (not zero) for every series, and the series cards show no Driver count. The Car count is
+  unchanged. An exact Driver count is a grouped figure that the accepted Driver ownership design
+  releases only after review, and this public route is reachable without signing in, so it stays
+  withheld once live data exists.
+
 ## [16.0.51] - 2026-11-29
 
 ### Fixed
@@ -2504,7 +2515,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.51...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.52...HEAD
+[16.0.52]: https://github.com/jwh3times/apexracers/compare/v16.0.51...v16.0.52
 [16.0.51]: https://github.com/jwh3times/apexracers/compare/v16.0.50...v16.0.51
 [16.0.50]: https://github.com/jwh3times/apexracers/compare/v16.0.49...v16.0.50
 [16.0.49]: https://github.com/jwh3times/apexracers/compare/v16.0.48...v16.0.49
