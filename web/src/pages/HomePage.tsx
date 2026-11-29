@@ -250,8 +250,7 @@ export default function HomePage() {
             Know your edge. Every week.
           </h2>
           <p className="text-[14px] text-on-surface-variant mt-[14px] mb-[26px] max-w-[60ch] mx-auto leading-[1.55]">
-            Free for Standard drivers. No iRacing OAuth required to get started — link your customer
-            ID and go.
+            Free for Standard drivers. Create an account to get started.
           </p>
           <Link
             to="/login"

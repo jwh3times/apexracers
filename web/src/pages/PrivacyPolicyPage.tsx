@@ -18,19 +18,19 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>Your iRacing customer ID</strong>, if you link one. We record the ID you enter;
-            we do not currently verify that it belongs to you.
+            we do not verify that it belongs to you, so it is only a label on your account and does
+            not give you access to any driver&apos;s data.
           </li>
           <li>
-            <strong>Telemetry you upload.</strong> When you upload an iRacing <code>.ibt</code> file
-            we read it and keep, for each timed lap: the lap time, the car, the track, the session
-            type, the air and track temperature, how wet the track was, when it was recorded, and
-            the customer ID of the driver who recorded it. The file names that driver, and we check
-            the name and ID against your linked account before saving anything — but we do not keep
-            the driver&apos;s name, and we do not keep the file itself.
+            <strong>Telemetry.</strong> Telemetry uploads are not available at the moment: the
+            service turns an upload away before reading the file, and keeps nothing from it. Laps
+            you uploaded before uploads were turned off are still stored, but nothing reads or shows
+            them, and they are deleted with your account (see section 6).
           </li>
           <li>
-            <strong>What you do in the app</strong> — the drivers you follow as rivals, and the
-            percentile and recommendation results we calculate for you.
+            <strong>What you do in the preview</strong> — the synthetic drivers you follow, and the
+            percentile and recommendation results calculated for the preview&apos;s demo driver.
+            These describe synthetic data, not your own racing.
           </li>
           <li>
             <strong>Sign-in security records</strong> — short-lived counts of failed sign-in
@@ -44,13 +44,15 @@ export default function PrivacyPolicyPage() {
       <section className="mb-8">
         <h2 className={sectionHeading}>2. Information About Other Drivers</h2>
         <p className={body}>
-          ApexRacers shows iRacing race results, standings, and leaderboards. These include other
-          drivers&apos; iRacing display names, customer IDs, finishing positions, lap times, and
-          ratings, whether or not those drivers have an ApexRacers account. This information comes
-          from iRacing, where it is already published, and pages that show it can be viewed without
-          signing in. When you look up a driver — for example to compare yourself with a rival — we
-          fetch that driver&apos;s iRacing statistics and keep a copy for a short time (see section
-          6).
+          We do not collect any iRacing data about real drivers at the moment, and no page shows
+          another driver&apos;s name, customer ID, results, or statistics. The series, schedule, car
+          and track information we show comes from iRacing and is not about any driver.
+        </p>
+        <p className={`${body} mt-3`}>
+          The race results, standings, leaderboards, and driver comparisons are available only as a
+          preview, and only when it is switched on. The preview uses synthetic drivers and figures
+          that we generate ourselves, and it is labelled as demo data on every page. None of it
+          describes a real iRacing member.
         </p>
       </section>
 
@@ -58,11 +60,11 @@ export default function PrivacyPolicyPage() {
         <h2 className={sectionHeading}>3. How We Use Your Information</h2>
         <p className={body}>
           Your information is used solely to provide the ApexRacers service — signing you in and
-          keeping your account secure, retrieving iRacing data, and generating car recommendations
-          and percentile statistics. We use your email address to send account messages: confirming
-          your address, resetting your password, confirming an email change, and warning you when
-          someone appears to be guessing at your password. We do not sell your information, and we
-          do not use it for advertising.
+          keeping your account secure, showing iRacing&apos;s series, schedule, car and track
+          information, and running the preview described in section 2. We use your email address to
+          send account messages: confirming your address, resetting your password, confirming an
+          email change, and warning you when someone appears to be guessing at your password. We do
+          not sell your information, and we do not use it for advertising.
         </p>
       </section>
 
@@ -80,10 +82,11 @@ export default function PrivacyPolicyPage() {
             address and the message we send you.
           </li>
           <li>
-            <strong>iRacing</strong> is the source of the racing data. We request driver statistics
-            from iRacing by customer ID. Car and track pictures in the catalog are loaded by your
-            browser directly from iRacing&apos;s image server, so viewing them sends your IP address
-            and browser details to iRacing, as visiting any website would.
+            <strong>iRacing</strong> is the source of the series, schedule, car and track
+            information we show. Our servers do not send iRacing anything about you or any other
+            driver. Car and track pictures in the catalog are loaded by your browser directly from
+            iRacing&apos;s image server, so viewing them sends your IP address and browser details
+            to iRacing, as visiting any website would.
           </li>
         </ul>
         <p className={`${body} mt-3`}>
@@ -117,16 +120,8 @@ export default function PrivacyPolicyPage() {
         </p>
         <ul className={list}>
           <li>
-            iRacing race results that include you, which are iRacing&apos;s published records (see
-            section 2).
-          </li>
-          <li>
-            Other members who follow your customer ID as a rival keep that entry, because it belongs
-            to their account.
-          </li>
-          <li>
-            Copies of iRacing statistics we looked up expire on their own, and are removed within a
-            few days.
+            We hold no iRacing race results or statistics about real drivers (see section 2), so
+            there are none about you to keep.
           </li>
           <li>Request logs are deleted after 90 days (see section 5).</li>
           <li>
@@ -185,8 +180,15 @@ export default function PrivacyPolicyPage() {
           The app also stores a few things in your browser rather than in a cookie. While you are
           signed in, it keeps your sign-in tokens in the browser&apos;s local database: one that
           lasts 15 minutes and one that lasts 7 days and keeps you signed in. Signing out removes
-          them. It also remembers your theme and whether you collapsed the sidebar. None of this is
-          used for tracking.
+          them. It also remembers your theme, whether you collapsed the sidebar, and whether you
+          turned alerts on. Two more entries support the controls for withdrawing permission to use
+          a driver&apos;s data. One is a random value the app replaces whenever your sign-in session
+          changes (including each page load and token refresh), when a withdrawal starts or
+          finishes, and when following a shared driver fails; it tells your other open tabs to check
+          again. The other, kept only while a withdrawal you have started is still being processed,
+          is a note of that withdrawal, filed under your account ID, so it is not lost if you close
+          the page. Neither holds a name, a customer ID, or any racing data. None of this is used
+          for tracking.
         </p>
       </section>
 
