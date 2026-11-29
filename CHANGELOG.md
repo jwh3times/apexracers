@@ -15,6 +15,20 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.51] - 2026-11-29
+
+### Fixed
+
+- The Privacy Policy now describes what the app does today. It no longer says that other drivers'
+  names and customer IDs are shown publicly, that ApexRacers requests driver statistics from iRacing
+  by customer ID, or that uploaded telemetry keeps per-lap weather. It now says that no real
+  driver's data is collected or shown, that race results, standings and comparisons are a labelled
+  synthetic preview, that telemetry uploads are turned away unread, and that a linked customer ID
+  is an unverified label that unlocks nothing. The browser-storage section now lists every entry the
+  app keeps, including the alerts setting and the two entries behind the driver-permission
+  withdrawal controls.
+- The home page no longer suggests that entering a customer ID unlocks anything.
+
 ## [16.0.50] - 2026-11-29
 
 ### Changed
@@ -2490,7 +2504,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.50...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.51...HEAD
+[16.0.51]: https://github.com/jwh3times/apexracers/compare/v16.0.50...v16.0.51
 [16.0.50]: https://github.com/jwh3times/apexracers/compare/v16.0.49...v16.0.50
 [16.0.49]: https://github.com/jwh3times/apexracers/compare/v16.0.48...v16.0.49
 [16.0.48]: https://github.com/jwh3times/apexracers/compare/v16.0.47...v16.0.48
