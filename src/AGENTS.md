@@ -27,9 +27,10 @@ layout or its settings.
 `LegacyDriverAccessGuard` runs before model binding. Auth, Admin, FeatureFlags, Cars, Tracks, Series
 and Schedule retain independent access; other legacy controllers require Demo provenance, and
 Telemetry is unavailable in every namespace. Denied workflows return `503` ProblemDetails with
-`no-store`. Catalog detail and Schedule omit private upload overlays. Controlled User deletion
-records a User-wide independent veto, atomically closes all historical associations, and drains every
-affected writer; the tombstone prevents grants across Customer IDs. For upload attribution, dormant
+`no-store`. Catalog detail and Schedule omit private upload overlays. Controlled User deletion (a
+`DeleteUser` lifecycle operation) records a User-wide independent veto, atomically closes all
+historical associations, and drains every affected writer; the tombstone prevents grants across
+Customer IDs. No API route or UI starts one: account deletion is an operator request. For upload attribution, dormant
 recovery, account erasure or owner analytics, read `docs/research/private-upload-lifecycle.md`.
 The lifecycle migration creates empty
 authorization tables and fences old claim writers without promoting any stored claim to ownership;
@@ -330,8 +331,13 @@ indexes, FK/`OnDelete` behavior).
 
 `ApexRacers.Ingestion` is a `BackgroundService` using `Aydsko.iRacingData` with
 `UsePasswordLimitedOAuth()` (four `IRACING_*` env vars). Resolve `IDataClient` + `AppDbContext` per cycle
-through `IServiceScopeFactory` (scoped services from a singleton worker). Each run refreshes the full
-car/track catalog into `Car`/`Track` via the pure, tested `CatalogIngest` helper. The worker fetches and
+through `IServiceScopeFactory` (scoped services from a singleton worker). Every provider call goes
+through `DriverOperatingCollection`, and each run first requires completed Demo teardown
+(`RealAcquisitionGuard`). Both hosts register `UnavailableDriverOperatingControls` and
+`UnavailableEvidencePurposeIssuer`, so a run stops before its first provider call and persists
+nothing; Real acquisition stays closed until those adapters are replaced. When admitted, each run
+refreshes the full car/track catalog into `Car`/`Track` via the pure, tested `CatalogIngest` helper.
+The worker fetches and
 coordinates only: `SeasonIngest` owns season/schedule relational upserts, `SubsessionMapper` owns the
 subsession/result field mapping, and `WeatherIngest` / `TrackStateIngest` map nested SDK blocks to owned
 Core snapshots. (See `dotnet-api`.)
@@ -360,9 +366,11 @@ Three ways iRacing data reaches a read path. Pick deliberately:
    `Subsession.TrackStateJson` serialize the owned `WeatherSnapshot`, `WeatherForecastSnapshot`, and
    `TrackStateSnapshot` (`ApexRacers.Core.Models`), mapped at ingest by the pure, tested `WeatherIngest`
    / `TrackStateIngest` seams (`ApexRacers.Ingestion`).
-2. **On-demand cache** (`CachedIRacingClient` → `ExternalDataCache`): fetch live per request, memoize
+2. **On-demand cache** (`CachedIRacingClient` → `ExternalDataCache`): fetch per request, memoize
    **mapped DTOs** as JSON with a per-call TTL. Backs progression, profile, race history, lap data,
-   world records, leaderboards, standings, race guide, driver search.
+   world records, leaderboards, standings, race guide, driver search. A Demo miss never calls the
+   provider. A Real miss needs an issued evidence purpose and operating admission, neither of which
+   is available, so it fails before any fetch. Real payloads are name-free (`NameFreeIRacingEvidence`).
 3. **Persisted user-owned data**: typed `PrivateUploadSession` / `PrivateUploadedLap` under verified
    Personal authority, classified `ClassifiedCarPercentileResult`, legacy `UploadedLap`, `Rival`, `CarPercentileResult`, Identity. Stored User or
    Driver identifiers alone do not authorize reading this material.

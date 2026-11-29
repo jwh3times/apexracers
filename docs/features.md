@@ -159,7 +159,8 @@ Some iRacing-backed features require service credentials that may not be availab
 all environments. The app uses feature flags to keep those surfaces hidden or backed by
 clearly labeled synthetic demo data until live data is available.
 
-- `iracing-live` reveals the live iRacing-backed surface.
+- `iracing-live` selects live iRacing data. Live collection is currently closed, so with it on, the
+  Driver pages report that they are unavailable.
 - `iracing-demo` reveals the same surface with synthetic data for preview/testing.
 
 ## Architecture At A Glance

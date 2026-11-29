@@ -47,6 +47,12 @@ EULA's extracted text.
 These clauses require a separate assessment of hosted analytics, collection, and monetization;
 removing names cannot establish permission for those activities. [Source: EULA][eula].
 
+> **Later change (checked 2026-11-28).** iRacing updated the EULA in October 2026 (landing page
+> "Last Updated: October 22, 2026"); the legal pages now live under `iracingstudios.com/legal/`.
+> §6.2 and §6.3 keep their prohibitions, but no longer end "without iRacing's prior written
+> consent" and "without the express written consent of iRacing". The table above describes the
+> August 2026 text it cites. A word-level comparison found the other rows unchanged.
+
 The [Website Conditions of Use][website] (July 2, 2025), page 1, restrict downloading except page
 caching, derivative/commercial use, and data gathering without written consent. Page 2 claims rights
 in data compilations. **Interpretation:** the page-caching exception does not establish permission

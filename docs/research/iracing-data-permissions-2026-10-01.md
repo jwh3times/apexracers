@@ -9,6 +9,11 @@ frontier; use the [accepted architecture](../design/driver-disclosure-ownership.
 [acceptance/rollout plan](../design/driver-acceptance-and-rollout.md) for subsequent engineering
 decisions. Neither those decisions nor this note grant provider processing permission.
 
+**Later change (checked 2026-11-28).** The EULA was updated in October 2026. Its §6.2 and §6.3
+still prohibit derivative works based on the Data and commercial exploitation. They no longer offer
+the written-consent route that the "6.2 … absent prior written consent" and "6.3 requires express
+written consent" entries below describe. Those entries record the August 2026 text.
+
 ## Finding
 
 The public OAuth documentation explains identity verification and Data API access, including an internal-support role for retrieving official results. Its introduction explicitly subjects OAuth, SDK, Data API and resulting data use to the underlying terms. No reviewed public source supplies a distinct license for ApexRacers' hosted archive, cross-member analytics or aggregate reuse. This is an unresolved permission question, not proof that every possible analytics design is prohibited. [OAuth introduction][intro], [Client Roles][roles].

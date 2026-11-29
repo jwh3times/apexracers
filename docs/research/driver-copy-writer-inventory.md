@@ -82,7 +82,9 @@ their applicable behavior.
 Retries and warm repairs preserve original clocks. A newly authorized collection has its own
 generation and cannot erase prior cleanup work. Physical mapped expiry is bounded by original
 expiry plus 48 hours, name removal by original unauthorized time plus 24 hours, and independent
-official-purpose termination by original termination plus seven days. Backup and operational-log
+official-purpose termination by original termination plus seven days. Only Demo provenance can
+end a purpose (`EvidenceCopyLifecycle.EndPurposeAsync` refuses anything else), so Real official
+evidence currently has no implemented termination clock. Backup and operational-log
 retention require their separately tracked deployed observations; no synthetic time advancement
 can establish those outcomes.
 

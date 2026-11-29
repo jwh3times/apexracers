@@ -291,7 +291,10 @@ to `## [Unreleased]`, or changes another merge's fragment. (The `Doc map` in
 > credentials can still present a functional app. Two feature flags gate that surface:
 >
 > - `iracing-live` (M1, shipped) — real creds. When off, iRacing routes render `ComingSoonPage` and nav
->   items are hidden.
+>   items are hidden. When on, the server selects Real provenance (`IRacingRequestContext`), and
+>   `LegacyDriverAccessGuard` returns `503` on every legacy Driver route. `iracing-demo` wins when both
+>   are on. Real acquisition is closed in both hosts
+>   (see `src/AGENTS.md`).
 > - `iracing-demo` (Alpha opt-in preview) — reveals the same surface backed by clearly-labeled **synthetic** demo
 >   data. `SubjectDriverContext` resolves the caller's Subject Driver to the Demo Driver
 >   (`DemoData.DriverCustId`) for any User on the demo surface.

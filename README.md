@@ -44,7 +44,7 @@ independently current enforcement and release history remain required.
   [Docker Engine](https://docs.docker.com/engine/install/) plus the
   [Compose plugin](https://docs.docker.com/compose/install/linux/) (the native Engine setup is
   validated on Fedora/Linux). Keep the engine running for the full backend test suite.
-- iRacing OAuth credentials are optional and only needed for the ingestion worker.
+- iRacing OAuth credentials are optional; see [iRacing OAuth credentials](#iracing-oauth-credentials).
 
 ## Local development setup
 
@@ -186,6 +186,10 @@ forward-only cutover, expiry/dependency checks and limits on backup/log-retentio
 dotnet run --project src/ApexRacers.Ingestion
 ```
 
+The worker needs all four `IRACING_*` settings to start. Real acquisition is currently closed, so
+each run stops before its first iRacing call and persists nothing (see `src/AGENTS.md`, "iRacing
+data ingestion"). Use the Seeder for local data.
+
 ## Ports
 
 All ports used across the project's config files (`docker-compose.yml`, `Dockerfile`, `launchSettings.json`, `vite.config.ts`, and the `.env` files):
@@ -220,7 +224,12 @@ CLOUD   (npm run dev:cloud)       :5173 --/api--> :443  configured cloud API hos
 
 ## iRacing OAuth credentials
 
-iRacing does not have a self-service developer portal. To obtain OAuth 2.0 credentials (`IRACING_CLIENT_ID`, `IRACING_CLIENT_SECRET`) you must contact iRacing support directly and request API access. The ingestion worker also requires a dedicated iRacing account (`IRACING_USERNAME`, `IRACING_PASSWORD`) for the Password Limited OAuth flow used to pull data.
+iRacing issues OAuth clients (`IRACING_CLIENT_ID`, `IRACING_CLIENT_SECRET`) through its
+[client registration](https://oauth.iracing.com/oauth2/book/client_registration.html) process. That
+page currently says the creation of new client IDs is paused. The ingestion worker and the API's
+on-demand fetches both use the Password Limited flow, which also needs a dedicated iRacing account
+(`IRACING_USERNAME`, `IRACING_PASSWORD`). Neither host can collect real data yet, with or without
+credentials (see `src/AGENTS.md`).
 
 ## Transactional email
 

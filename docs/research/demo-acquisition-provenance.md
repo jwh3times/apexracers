@@ -60,6 +60,12 @@ forward-only while retaining these fences. Inventory observation time is not an 
 loss/deletion deadline. Unknown copies are neither certified erased nor reclassified.
 Full migration/restore reconciliation remains #377.
 
+**Current state.** Since the evidence-copy fencing work (#389, 2026-10-05), they don't stay
+retained. `ExternalDataCacheCleanupService.PurgeUnclassifiedAsync` runs on every 30-minute
+cleanup pass. It physically deletes every quarantined payload and every evidence row without a
+copy marker, which includes these Unknown race, follow, percentile and BoP copies, and nulls
+unmarked weather. Deleting them is not a certified erasure of earlier backups.
+
 A deployed database with existing Demo copies requires a controlled fresh Demo seed before
 re-enabling preview after cutover. Maintainers must stop old writers and seeders and keep
 Live disabled. The private tracker/wiki holds that conditional operator procedure. Nothing
