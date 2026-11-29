@@ -17,7 +17,7 @@ public record SeriesDto(
     string? TrackName,
     string? TrackConfigName,
     int CarCount,
-    int DriverCount);
+    int? DriverCount);
 
 public record WeekCarDto(
     int CarId,

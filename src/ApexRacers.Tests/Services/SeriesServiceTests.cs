@@ -1,4 +1,5 @@
 using ApexRacers.Api.Services;
+using ApexRacers.Core;
 using ApexRacers.Core.Models;
 using ApexRacers.Data;
 using ApexRacers.Tests.Helpers;
@@ -46,7 +47,7 @@ public class SeriesServiceTests
         Assert.Equal("Spa", dto.TrackName);
         Assert.Equal("Full", dto.TrackConfigName);
         Assert.Equal(0, dto.CarCount);
-        Assert.Equal(0, dto.DriverCount);
+        Assert.Null(dto.DriverCount); // withheld outside Demo, not reported as zero
     }
 
     [Fact]
@@ -92,9 +93,62 @@ public class SeriesServiceTests
     }
 
     [Fact]
-    public async Task GetActiveSeriesAsync_CountsDistinctCarsAndDriversFromCurrentWeekOfficialSessionsOnly()
+    public async Task GetActiveSeriesAsync_DemoCountsDistinctCarsAndDriversFromCurrentWeekOfficialSessionsOnly()
     {
-        await using var db = DbContextFactory.Create();
+        await using var db = await CurrentWeekFieldAsync(DataProvenance.Demo);
+
+        var result = await new SeriesService(db).GetActiveSeriesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, result[0].CarCount);    // car1 + car2 from current week official sub
+        Assert.Equal(3, result[0].DriverCount); // drivers 10, 20, 30
+    }
+
+    /// <summary>
+    /// Outside synthetic Demo data the Driver count is withheld (see the reason at its assignment in
+    /// <see cref="SeriesService.GetActiveSeriesAsync"/>); the Car count addresses no Driver and stays.
+    /// </summary>
+    [Fact]
+    public async Task GetActiveSeriesAsync_RealProvenance_WithholdsTheDriverCountButKeepsTheCarCount()
+    {
+        await using var db = await CurrentWeekFieldAsync(DataProvenance.Real);
+
+        var dto = Assert.Single(await new SeriesService(db).GetActiveSeriesAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(2, dto.CarCount);
+        Assert.Null(dto.DriverCount);
+    }
+
+    /// <summary>
+    /// Unknown is the default anonymous provenance (neither iRacing flag active), so "withheld
+    /// outside Demo" has to hold there too, not only for Real.
+    /// </summary>
+    [Fact]
+    public async Task GetActiveSeriesAsync_UnknownProvenance_WithholdsTheDriverCount()
+    {
+        // Unknown evidence cannot be written, so the Field is stored as Real and read back the way an
+        // anonymous request with neither flag on reads it.
+        await using var shared = DbContextFactory.CreateShared();
+        await using (var writer = shared.NewContext(DataProvenance.Real)) await SeedCurrentWeekFieldAsync(writer);
+        await using var reader = shared.NewContext(DataProvenance.Unknown);
+
+        var dto = Assert.Single(await new SeriesService(reader).GetActiveSeriesAsync(TestContext.Current.CancellationToken));
+
+        Assert.Null(dto.DriverCount);
+    }
+
+    /// <summary>
+    /// One active series whose current week (week 2) holds an official subsession with 2 cars and 3
+    /// Drivers, beside a non-official subsession and an earlier week's results that must not count.
+    /// </summary>
+    private static async Task<AppDbContext> CurrentWeekFieldAsync(DataProvenance provenance)
+    {
+        var db = DbContextFactory.Create(provenance);
+        await SeedCurrentWeekFieldAsync(db);
+        return db;
+    }
+
+    private static async Task SeedCurrentWeekFieldAsync(AppDbContext db)
+    {
         var series = new Series { Id = 1, Name = "GT3 Cup" };
         var season = new Season { Id = 1, SeriesId = 1, Year = 2026, Quarter = 2, Active = true, Series = series };
         var track = new Track { Id = 99, Name = "Spa", ConfigName = "Full" };
@@ -128,11 +182,6 @@ public class SeriesServiceTests
             new SubsessionResult { SubsessionId = 1, CustId = 99, CarId = 1, CarClassId = 10, BestLapSeconds = 88, Subsession = sub1, Car = car1, CarClass = carClass }
         );
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        var result = await new SeriesService(db).GetActiveSeriesAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(2, result[0].CarCount);    // car1 + car2 from current week official sub
-        Assert.Equal(3, result[0].DriverCount); // drivers 10, 20, 30
     }
 
     /// <summary>
