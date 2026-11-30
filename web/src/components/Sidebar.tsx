@@ -8,8 +8,7 @@ const STORAGE_KEY = 'ar_sidebar_collapsed';
 
 export default function Sidebar() {
   const { user } = useAuth();
-  const { enabled: showIracing } = useIracingSurface();
-  const navItems = visibleNav(user ? AUTH_NAV : GUEST_NAV, showIracing);
+  const navItems = visibleNav(user ? AUTH_NAV : GUEST_NAV, useIracingSurface());
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(STORAGE_KEY) === 'true');
 
   const toggle = () =>

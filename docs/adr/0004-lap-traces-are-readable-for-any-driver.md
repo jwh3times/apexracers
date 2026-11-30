@@ -2,9 +2,9 @@
 
 Target decision superseded on 2026-10-02 by
 [ADR 0006](0006-driver-publication-requires-current-authorization.md). The text below is the
-historical rationale and still describes current endpoint behavior. Restricted access is an
-accepted future requirement; this documentation change does not implement it or establish rights
-to republish upstream data.
+historical rationale only. Since #590 the endpoint takes no Customer ID: it returns the caller's
+Subject Driver's laps, and only on the Demo surface. Other-Driver lap traces wait on Driver
+Publication; nothing here establishes rights to republish upstream data.
 
 `GET /api/subsessions/{id}/laps?customerId=` accepts any caller-supplied Customer ID and passes it to
 `LapDataService` with no "is this you, or a rival you follow" check. Any signed-in User can read the

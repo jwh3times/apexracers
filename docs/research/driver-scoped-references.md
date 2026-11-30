@@ -89,14 +89,14 @@ checks reject lingering associations. Release/enforcement history remains under 
 | `POST /api/drivers/scoped/follows` | Body-based Follow reference; current eligibility and original recovery clocks; protected acknowledgement. |
 | Legacy `/api/users/me/rivals` list/add/delete/search/suggestions | Real/Unknown remain unavailable before model binding; no caller-supplied Customer ID/name or saved Rival authorizes the new store. Explicit Demo behavior retained. |
 | Legacy `/api/users/me/compare?rivalCustId=…` | Real/Unknown unavailable; raw-ID comparison cannot bypass scoped detail. Demo retained. |
-| `/api/subsessions/{id}`, `/api/subsessions/{id}/laps?customerId=…` | Unintegrated Real/Unknown official detail and lap traces unavailable, including direct/alternate IDs. Demo retained. |
+| `/api/subsessions/{id}`, `/api/subsessions/{id}/laps` | Unintegrated Real/Unknown official detail and lap traces unavailable, including direct/alternate IDs. The laps route takes no Customer ID (#590) and returns only the caller's Subject Driver. Demo retained. |
 | `/api/series/{id}/standings`, `/tt-standings`, `/qualify-results` | Unintegrated Real/Unknown Driver detail unavailable; no reference permission inferred from standings/position or warm cache. Demo retained. |
-| `/api/series/{id}/weeks/{week}/cars/{car}/percentile?customerId=…` | Arbitrary Real/Unknown Driver percentile remains unavailable; no raw-ID alternative. Demo retained. |
+| `/api/series/{id}/weeks/{week}/cars/{car}/percentile` | Real/Unknown percentile unavailable; the route takes no Customer ID (#590) and computes only for the caller's Subject Driver, so no raw-ID lookup exists. Demo retained. |
 | `/api/users/me/profile-stats`, `/progression`, `/races`, `/achievements`, `/analytics`, `/recommendations` | Unintegrated Real/Unknown owner/Driver responses unavailable. Demo retained. |
 | `/api/series/{id}/weeks/{week}`, `/cars`, `/my-percentiles`, `/strategy` | Unintegrated Real/Unknown Field/Driver-dependent views unavailable. Demo retained. |
 | `/api/leaderboards`, `/api/race-guide` | Unintegrated Real/Unknown identifying racing surfaces unavailable. Demo retained. |
 | `/api/telemetry/upload`, `/api/telemetry/laps` | Legacy attributed uploads and reads unavailable in every namespace; no recorder/claim/reference grants private upload authority. |
-| Auth/Admin/FeatureFlags, catalog Cars/Tracks/Series and Schedule | Independent existing access; catalog/Schedule still omit private overlays. A claim/profile field does not become another Driver lookup route. |
+| Auth/Admin/FeatureFlags, catalog Cars/Tracks/Series and Schedule | Reachable under Real/Unknown as `LegacyDriverAccessGuard.RealAllowedControllers`, with ScopedDrivers and DriverPrivacy; catalog/Schedule still omit private overlays. A claim/profile field does not become another Driver lookup route. Any controller not named there is refused outside Demo, which `DriverReferenceHttpTests` checks by enumerating every mapped route (#590). |
 
 New reference routes are exempt from the legacy filter only because their own module owns all
 protected dispatch. Missing adapters do not fall through to any legacy service. The separate

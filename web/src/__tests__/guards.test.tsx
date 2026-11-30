@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { RequireAuth, AdminGuard, RequireFlag } from '../App';
 import type { User } from '../context/AuthContext';
+import { FeatureFlagContext } from '../context/FeatureFlagContext';
 
 let mockUser: User | null = null;
 let mockLoading = false;
@@ -12,14 +13,9 @@ vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mockUser, loading: mockLoading }),
 }));
 
+// The real useIracingSurface runs under a provider holding these flags.
 let mockFlags: Record<string, boolean> = {};
 let mockFlagsReady = true;
-vi.mock('../context/FeatureFlagContext', () => ({
-  useIracingSurface: () => ({
-    enabled: (mockFlags['iracing-live'] ?? false) || (mockFlags['iracing-demo'] ?? false),
-    ready: mockFlagsReady,
-  }),
-}));
 
 const adminUser: User = {
   token: 't',
@@ -32,17 +28,20 @@ const adminUser: User = {
 const standardUser: User = { ...adminUser, role: 'Standard' };
 
 function renderGuard(guard: ReactElement, path: string) {
+  const flags = { isEnabled: (key: string) => mockFlags[key] ?? false, ready: mockFlagsReady };
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={guard}>
-          <Route path="/secret" element={<div>secret content</div>} />
-          <Route path="/admin" element={<div>admin content</div>} />
-        </Route>
-        <Route path="/login" element={<div>login page</div>} />
-        <Route path="/dashboard" element={<div>dashboard page</div>} />
-      </Routes>
-    </MemoryRouter>
+    <FeatureFlagContext.Provider value={flags}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={guard}>
+            <Route path="/secret" element={<div>secret content</div>} />
+            <Route path="/admin" element={<div>admin content</div>} />
+          </Route>
+          <Route path="/login" element={<div>login page</div>} />
+          <Route path="/dashboard" element={<div>dashboard page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </FeatureFlagContext.Provider>
   );
 }
 
@@ -119,20 +118,28 @@ describe('RequireFlag', () => {
     expect(screen.queryByText(/live iracing analytics arriving soon/i)).not.toBeInTheDocument();
   });
 
-  it('renders the gated outlet when iracing-live is on', () => {
+  // #590: under live data alone (Real provenance) only the catalog opens; every legacy Driver
+  // surface is Demo-only and renders ComingSoon for a direct link.
+  it.each([
+    { live: true, demo: false, surface: 'catalog', shown: true },
+    { live: true, demo: false, surface: 'driverData', shown: false },
+    { live: false, demo: true, surface: 'catalog', shown: true },
+    { live: false, demo: true, surface: 'driverData', shown: true },
+    { live: true, demo: true, surface: 'driverData', shown: true },
+    { live: false, demo: false, surface: 'catalog', shown: false },
+    { live: false, demo: false, surface: 'driverData', shown: false },
+  ] as const)(
+    'live=$live demo=$demo: a $surface route is shown=$shown',
+    ({ live, demo, surface, shown }) => {
+      mockFlags = { 'iracing-live': live, 'iracing-demo': demo };
+      renderGuard(<RequireFlag surface={surface} />, '/secret');
+      expect(screen.queryByText('secret content') !== null).toBe(shown);
+      expect(screen.queryByText(/live iracing analytics arriving soon/i) !== null).toBe(!shown);
+    }
+  );
+
+  it('treats an unmarked route as a legacy Driver surface', () => {
     mockFlags = { 'iracing-live': true };
-    renderGuard(<RequireFlag />, '/secret');
-    expect(screen.getByText('secret content')).toBeInTheDocument();
-  });
-
-  it('renders the gated outlet when only iracing-demo is on', () => {
-    mockFlags = { 'iracing-live': false, 'iracing-demo': true };
-    renderGuard(<RequireFlag />, '/secret');
-    expect(screen.getByText('secret content')).toBeInTheDocument();
-  });
-
-  it('renders ComingSoon when both flags are off', () => {
-    mockFlags = { 'iracing-live': false, 'iracing-demo': false };
     renderGuard(<RequireFlag />, '/secret');
     expect(screen.queryByText('secret content')).not.toBeInTheDocument();
     expect(screen.getByText(/live iracing analytics arriving soon/i)).toBeInTheDocument();

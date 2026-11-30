@@ -303,10 +303,12 @@ to `## [Unreleased]`, or changes another merge's fragment. (The `Doc map` in
 > Settings. `MinimumRole=Alpha` exposes a feature to anyone who opts in; it does not establish an
 > approved tester group or protect service-account quota. Plan Alpha previews for that open audience.
 >
-> `useIracingSurface` owns the `iracing-live` **OR** `iracing-demo` decision used by `RequireFlag`,
-> `visibleNav`, and in-page panels. `RequireFlag` renders nothing until the current flag owner is
-> ready, then chooses the child or `ComingSoonPage`; `iracing-demo` is fully functional **only** once
-> a DB is seeded with `ApexRacers.Seeder --demo`.
+> `useIracingSurface` owns the provenance decision used by `RequireFlag`, `visibleNav`, and in-page
+> panels: Demo when `iracing-demo` is on, Real when only `iracing-live` is. Under Real only the
+> catalog (Series, Schedule, Cars, Tracks) shows; every legacy Driver surface is Demo-only, because
+> `LegacyDriverAccessGuard.RealAllowedControllers` refuses it outside Demo (#590). `RequireFlag`
+> renders nothing until the current flag owner is ready, then chooses the child or `ComingSoonPage`;
+> `iracing-demo` is fully functional **only** once a DB is seeded with `ApexRacers.Seeder --demo`.
 
 ---
 

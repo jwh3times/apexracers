@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using ApexRacers.Api.Dtos;
 using ApexRacers.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,7 @@ public class FeatureFlagsController(AdminService admin) : ControllerBase
     /// the public set (enabled flags open to Standard). Public so that guests see
     /// flag-gated public pages — e.g. /series once iracing-live is enabled (GA).
     /// </summary>
+    [ProducesResponseType<List<FeatureFlagDto>>(StatusCodes.Status200OK)]
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> GetAsync(CancellationToken ct)

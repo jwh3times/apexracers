@@ -14,12 +14,14 @@ namespace ApexRacers.Api.Controllers;
 [Authorize]
 public sealed class ScopedDriversController(ScopedDriverPublication publication) : ControllerBase
 {
+    [ProducesResponseType<ScopedDriverDetailDto>(StatusCodes.Status200OK)]
     [HttpGet("personal")]
     public async Task<IActionResult> PersonalAsync(CancellationToken ct)
     {
         if (!TryUser(out var userId)) return Unauthorized();
         return await publication.ReadOwnerAsync(userId, ct);
     }
+    [ProducesResponseType<ScopedDriverDiscoveryDto[]>(StatusCodes.Status200OK)]
     [HttpGet("discovery")]
     [EnableRateLimiting("iracing-search")]
     public async Task<IActionResult> DiscoveryAsync([FromQuery] string? term, CancellationToken ct)
@@ -27,24 +29,28 @@ public sealed class ScopedDriversController(ScopedDriverPublication publication)
         if (!TryUser(out var userId)) return Unauthorized();
         return await publication.DiscoverAsync(userId, term, ct: ct);
     }
+    [ProducesResponseType<ScopedDriverDiscoveryDto[]>(StatusCodes.Status200OK)]
     [HttpGet("follows")]
     public async Task<IActionResult> FollowsAsync(CancellationToken ct)
     {
         if (!TryUser(out var userId)) return Unauthorized();
         return await publication.DiscoverAsync(userId, null, followedOnly: true, ct: ct);
     }
+    [ProducesResponseType<ScopedDriverDetailDto>(StatusCodes.Status200OK)]
     [HttpPost("detail")]
     public async Task<IActionResult> DetailAsync([FromBody] ScopedDriverReferenceRequest request, CancellationToken ct)
     {
         if (!TryUser(out var userId)) return Unauthorized();
         return await publication.ReadAsync(userId, request.Reference, DriverReferencePurpose.Detail, ct);
     }
+    [ProducesResponseType<ScopedDriverComparisonDto>(StatusCodes.Status200OK)]
     [HttpPost("comparison")]
     public async Task<IActionResult> ComparisonAsync([FromBody] ScopedDriverReferenceRequest request, CancellationToken ct)
     {
         if (!TryUser(out var userId)) return Unauthorized();
         return await publication.ReadAsync(userId, request.Reference, DriverReferencePurpose.Comparison, ct);
     }
+    [ProducesResponseType<ScopedDriverFollowDto>(StatusCodes.Status200OK)]
     [HttpPost("follows")]
     public async Task<IActionResult> FollowAsync([FromBody] ScopedDriverReferenceRequest request, CancellationToken ct)
     {
