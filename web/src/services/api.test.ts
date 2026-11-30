@@ -217,7 +217,8 @@ describe('api', () => {
   // ── getPercentile ───────────────────────────────────────────────────────────
 
   describe('getPercentile', () => {
-    it('calls GET with seriesId, raceWeekIndex, carId, and customerId query param', async () => {
+    // #590: the server always computes for the Subject Driver, so no Customer ID is sent.
+    it('calls GET with seriesId, raceWeekIndex and carId and no Customer ID', async () => {
       const data = {
         seriesId: 1,
         raceWeekIndex: 5,
@@ -228,9 +229,9 @@ describe('api', () => {
         computedAt: '',
       };
       mockFetchOk(data);
-      const result = await api.getPercentile(1, 5, 3, 99);
+      const result = await api.getPercentile(1, 5, 3);
       expect(fetch).toHaveBeenCalledWith(
-        '/api/series/1/weeks/5/cars/3/percentile?customerId=99',
+        '/api/series/1/weeks/5/cars/3/percentile',
         expect.objectContaining({})
       );
       expect(result.percentileRank).toBe(75.0);
@@ -239,10 +240,10 @@ describe('api', () => {
     it('treats blend with no selected types as all Uploaded Lap types', async () => {
       mockFetchOk({});
 
-      await api.getPercentile(1, 5, 3, 99, { includeUploadedLaps: true });
+      await api.getPercentile(1, 5, 3, { includeUploadedLaps: true });
 
       expect(fetch).toHaveBeenCalledWith(
-        '/api/series/1/weeks/5/cars/3/percentile?customerId=99&includeUploadedLaps=true',
+        '/api/series/1/weeks/5/cars/3/percentile?includeUploadedLaps=true',
         expect.objectContaining({})
       );
     });
@@ -713,16 +714,8 @@ describe('api', () => {
   // ── getDriverLaps ─────────────────────────────────────────────────────────
 
   describe('getDriverLaps', () => {
-    it('calls GET with a customerId query param when provided', async () => {
-      mockFetchOk({ subsessionId: 100, customerId: 111, laps: [] });
-      await api.getDriverLaps(100, 111);
-      expect(fetch).toHaveBeenCalledWith(
-        '/api/subsessions/100/laps?customerId=111',
-        expect.objectContaining({})
-      );
-    });
-
-    it('omits the query param when customerId is not provided', async () => {
+    // #590: the server always returns the Subject Driver's laps, so no Customer ID is sent.
+    it("calls GET for the Subject Driver's laps with no Customer ID", async () => {
       mockFetchOk({ subsessionId: 100, customerId: 0, laps: [] });
       await api.getDriverLaps(100);
       expect(fetch).toHaveBeenCalledWith('/api/subsessions/100/laps', expect.objectContaining({}));

@@ -28,14 +28,18 @@ Footer); `web/src/App.tsx` is the route list.
 
 - **`AdminGuard`** (wraps `/admin`): unauthenticated → `/login`; authed non-admin → `/dashboard`.
 - **`RequireFlag`** (wraps iRacing-dependent routes): renders nothing while feature flags for the
-  current guest/user/role owner are unresolved, then renders `ComingSoonPage` when both
-  `iracing-live` and `iracing-demo` are off or the child when either is on. Auth-independent.
-  `useIracingSurface()` owns that union for the guard, navigation, alerts, Dashboard, and Profile.
+  current guest/user/role owner are unresolved, then renders the child when the route's surface is
+  available or `ComingSoonPage` otherwise. Auth-independent. `<RequireFlag surface="catalog" />`
+  (Series, Schedule, Cars, Tracks) opens under `iracing-live` or `iracing-demo`; a bare
+  `<RequireFlag />` is a legacy Driver surface and opens only under Demo, because the server refuses
+  those routes under Real provenance (#590). `useIracingSurface()` owns that decision for the guard,
+  navigation, alerts, Dashboard, Profile and the series links (`utils/seriesLink`).
 
 ## Components, contexts, utilities
 
-- **Components** (`web/src/components/`): `Sidebar` / `TopNav` (nav filtered by the `iracing-live`
-  OR `iracing-demo` flag via shared `visibleNav`), `NotificationsBell` (client-derived alerts via pure
+- **Components** (`web/src/components/`): `Sidebar` / `TopNav` (nav filtered by the iRacing
+  surface via shared `visibleNav`: catalog entries under either flag, Driver entries under Demo
+  only), `NotificationsBell` (client-derived alerts via pure
   `deriveAlerts`), `DemoBanner` (shows while `iracing-demo` on), `Footer`, and the SVG charts
   `Sparkline` / `PercentileBadge` / `LapTraceChart` / `IRatingCompareChart` (each returns `null` below
   its minimum data points — guard the wrapper).
@@ -45,12 +49,12 @@ Footer); `web/src/App.tsx` is the route list.
   thin React binding over the session module, which owns the token pair, claims, persistence, and
   silent refresh), `ThemeContext` (auto/light/dark, persists via `PUT /api/auth/theme`),
   `FeatureFlagContext` (`useFeatureFlags()` exposes `isEnabled` + owner-specific `ready`;
-  `useFeatureFlag(key)` handles one key; `useIracingSurface()` owns the live/demo union), and
+  `useFeatureFlag(key)` handles one key; `useIracingSurface()` owns the provenance and its catalog/Driver surfaces), and
   `PaceSourceContext` (the app-lifetime official-only vs. Uploaded-Lap evidence choice; resets when
   the signed-in User changes).
 - **Utilities** (`web/src/utils/`): import the shared `formatLapTime`, `toTopPercent` /
   `topPercentLabel`, `deriveAlerts`, `breadcrumbs`, `raceWeekNumber` / `raceWeekLabel`, `splitLabel`, `unrepresentedEntriesNote`,
-  `lapEvidenceLabel` / `lapEvidenceDescription` / `isUploadedEvidence` — **don't**
+  `lapEvidenceLabel` / `lapEvidenceDescription` / `isUploadedEvidence`, `seriesWeekPath` — **don't**
   re-inline these in pages. `raceWeekNumber(index)` / `raceWeekLabel(index)` convert the zero-based
   Race Week Index the API/router carry into the one-based Race Week Number drivers read (`CONTEXT.md`
   is the canonical definition of both terms); convert only at the display boundary and keep passing

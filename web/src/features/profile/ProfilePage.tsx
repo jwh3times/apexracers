@@ -8,10 +8,11 @@ import {
   type UploadedBest,
   type Series,
 } from '../../services/api';
-import ResourceView, { NotLinkedCard } from '../../components/ResourceView';
+import ResourceView from '../../components/ResourceView';
 import { raceWeekNumber } from '../../utils/raceWeek';
 import { useAuth } from '../../context/AuthContext';
-import { useFeatureFlag, useIracingSurface } from '../../context/FeatureFlagContext';
+import { useIracingSurface } from '../../context/FeatureFlagContext';
+import { seriesWeekPath } from '../../utils/seriesLink';
 import type { Resource } from '../../hooks/useResource';
 import { useResource } from '../../hooks/useResource';
 import { useDriverResource } from '../../hooks/useDriverResource';
@@ -241,6 +242,7 @@ function trackLabel(lap: UploadedBest): string {
 
 function SeriesCard({ s }: { s: Series }) {
   const active = s.currentRaceWeekIndex != null;
+  const { driverData } = useIracingSurface();
   return (
     <div className="glass-panel p-5 rounded-xl border border-line-2 relative overflow-hidden hover:bg-surface-container-highest transition-all hover:border-primary-fixed-dim/30 group">
       <div className="absolute top-0 right-0 p-3 opacity-10 pointer-events-none">
@@ -274,12 +276,12 @@ function SeriesCard({ s }: { s: Series }) {
           </span>
         </div>
       </div>
-      {active ? (
+      {s.currentRaceWeekIndex != null ? (
         <Link
-          to={`/series/${s.id}/weeks/${s.currentRaceWeekIndex}`}
+          to={seriesWeekPath(s.id, s.currentRaceWeekIndex, driverData)}
           className="w-full py-2 bg-surface-container-highest hover:bg-surface-container-high border border-line-2 rounded font-body-sm text-body-sm text-on-surface transition-colors flex items-center justify-center gap-2"
         >
-          View Week Details
+          {driverData ? 'View Week Details' : 'View Schedule'}
           <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
             arrow_forward
           </span>
@@ -296,33 +298,29 @@ function SeriesCard({ s }: { s: Series }) {
 export default function ProfilePage() {
   const { user } = useAuth();
   const displayName = user?.displayName ?? 'Driver';
-  const { enabled, ready } = useIracingSurface();
-  const showIracing = ready && enabled;
-  const demo = useFeatureFlag('iracing-demo');
-
-  const linked = !!user?.iRacingCustomerId;
-  // Demo supplies the Subject Driver without asserting a User's Claimed Identity.
-  const hasSubjectDriver = linked || demo;
+  // The catalog (series) opens under live or demo data; Driver stats and trophies are
+  // legacy Driver reads, Demo-only, since live data alone refuses them (#590).
+  const { ready, catalog, driverData } = useIracingSurface();
+  const showCatalog = ready && catalog;
+  // Only the Demo surface reads Driver data, and Demo supplies the Subject Driver without
+  // asserting a User's Claimed Identity, so no stored claim gates these reads.
+  const showIracing = ready && driverData;
   const lapsResource = useDriverResource(signal => api.getMyUploadedBests(signal), [], {
     onError: { fallback: [] },
   });
-  const seriesResource = useResource(signal => api.getSeries(signal), [showIracing], {
-    enabled: showIracing,
+  const seriesResource = useResource(signal => api.getSeries(signal), [showCatalog], {
+    enabled: showCatalog,
     onError: { fallback: [] },
   });
-  const statsResource = useDriverResource(
-    signal => api.getProfileStats(signal),
-    [hasSubjectDriver, demo, showIracing],
-    {
-      enabled: hasSubjectDriver && showIracing,
-      fallbackMessage: 'Failed to load driver stats.',
-    }
-  );
+  const statsResource = useDriverResource(signal => api.getProfileStats(signal), [showIracing], {
+    enabled: showIracing,
+    fallbackMessage: 'Failed to load driver stats.',
+  });
   const achievementsResource = useDriverResource(
     signal => api.getAchievements(signal),
-    [hasSubjectDriver, demo, showIracing],
+    [showIracing],
     {
-      enabled: hasSubjectDriver && showIracing,
+      enabled: showIracing,
       onNotLinked: { fallback: { customerId: 0, awardCount: 0, awards: [] } },
       onError: { fallback: { customerId: 0, awardCount: 0, awards: [] } },
     }
@@ -415,24 +413,20 @@ export default function ProfilePage() {
 
       {/* Driver stats — career, licenses, favorites */}
       {showIracing &&
-        (hasSubjectDriver ? (
-          statsResource.status === 'ok' ? (
-            <DriverStats data={statsResource.data} />
-          ) : (
-            <ResourceView
-              resource={statsResource}
-              notLinkedReason="Link your iRacing customer ID to see career stats, licenses, and favorites."
-            />
-          )
+        (statsResource.status === 'ok' ? (
+          <DriverStats data={statsResource.data} />
         ) : (
-          <NotLinkedCard reason="Link your iRacing customer ID to see career stats, licenses, and favorites." />
+          <ResourceView
+            resource={statsResource}
+            notLinkedReason="Link your iRacing customer ID to see career stats, licenses, and favorites."
+          />
         ))}
 
       {/* Trophy case — earned awards/achievements */}
-      {showIracing && hasSubjectDriver && <TrophyCase resource={achievementsResource} />}
+      {showIracing && <TrophyCase resource={achievementsResource} />}
 
       {/* Active series */}
-      {showIracing && (
+      {showCatalog && (
         <section>
           <h3 className="font-headline-sm text-headline-sm text-on-surface mb-4">Active Series</h3>
           {seriesLoading && (

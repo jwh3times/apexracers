@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using ApexRacers.Core;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
@@ -11,15 +12,21 @@ namespace ApexRacers.Api.Services;
 /// </summary>
 public sealed class LegacyDriverAccessGuard(IRacingDataScope scope) : IAsyncResourceFilter
 {
-    private static readonly HashSet<string> IndependentControllers = new(StringComparer.Ordinal)
+    /// <summary>
+    /// The only controllers Real and Unknown provenance may reach: the catalog and the account
+    /// surface. Every other controller is Demo-only, because the legacy Driver shapes it serves
+    /// carry other Drivers' Customer IDs (#590). A controller added later stays refused until it is
+    /// named here, and the Real-provenance contract tests then check its response types.
+    /// </summary>
+    public static IReadOnlySet<string> RealAllowedControllers { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         "ScopedDrivers", "DriverPrivacy", "Auth", "Admin", "FeatureFlags", "Cars", "Tracks", "Series", "Schedule",
-    };
+    }.ToFrozenSet(StringComparer.Ordinal);
 
     public async Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
     {
         var controller = (context.ActionDescriptor as ControllerActionDescriptor)?.ControllerName;
-        var independent = controller is not null && IndependentControllers.Contains(controller);
+        var independent = controller is not null && RealAllowedControllers.Contains(controller);
         if (!independent) context.HttpContext.Response.Headers.CacheControl = "no-store";
         // The old upload workflow establishes attribution from claims and recorder IDs. Demo
         // cannot turn its real uploads into synthetic evidence or grant real personal access.

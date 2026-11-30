@@ -251,24 +251,32 @@ public sealed class DriverReferenceHttpTests(PostgreSqlFixture fixture)
             await test.Control("cleanup"); Assert.Empty(await db.Set<PrivateDriverFollow>().ToListAsync(test.Token));
         });
 
+    // Issue #590: every controller route and verb outside the Real-allowed set, discovered from the
+    // host's own endpoint data source, is refused under Real and Unknown provenance with a raw ID
+    // supplied. A newly added route is covered without editing this test.
     [Theory]
-    [InlineData("/api/users/me/rivals")] [InlineData("/api/users/me/rivals/search?term=Synthetic")]
-    [InlineData("/api/users/me/rivals/suggestions")] [InlineData("/api/users/me/compare?rivalCustId=2")]
-    [InlineData("/api/subsessions/1/laps?customerId=2")] [InlineData("/api/subsessions/1")]
-    [InlineData("/api/series/1/standings?carClassId=1")] [InlineData("/api/series/1/tt-standings?carClassId=1")]
-    [InlineData("/api/series/1/qualify-results?carClassId=1&raceWeekIndex=0")]
-    [InlineData("/api/series/1/weeks/0/cars/1/percentile?customerId=2")]
-    [InlineData("/api/users/me/profile-stats")] [InlineData("/api/users/me/progression")]
-    [InlineData("/api/users/me/races")] [InlineData("/api/leaderboards")]
-    [InlineData("/api/series/1/weeks/0")]
-    public Task Actual_legacy_routes_remain_unavailable_with_raw_ID_or_stale_Follow(string path) =>
-        ReferenceTopology.Run(fixture, "legacy-" + DriverReferences.Hash(path), async test =>
+    [InlineData(DataProvenance.Real)]
+    [InlineData(DataProvenance.Unknown)]
+    public Task Every_route_outside_the_Real_allowed_set_is_refused_with_raw_ID_outside_Demo(DataProvenance provenance) =>
+        ReferenceTopology.Run(fixture, "legacy-enumerated-" + provenance, async test =>
         {
-            using var response = await test.Request(path, "legacy");
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-            Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-            Safe(await response.Content.ReadAsStringAsync(test.Token));
-        });
+            var endpoints = await test.ControllerEndpoints();
+            var fenced = endpoints.Where(e => !LegacyDriverAccessGuard.RealAllowedControllers.Contains(e.Controller)).ToList();
+            // Not vacuous: the legacy surfaces that carry other Drivers' Customer IDs are all present.
+            Assert.Superset(
+                new HashSet<string> { "Compare", "Leaderboard", "Percentile", "Rivals", "Standings", "Subsession", "Telemetry", "Week" },
+                fenced.Select(e => e.Controller).ToHashSet());
+            foreach (var endpoint in fenced)
+                foreach (var method in endpoint.Methods)
+                {
+                    var path = ReferenceTopology.Concrete(endpoint.Template) + "?customerId=2&custId=2&rivalCustId=2";
+                    using var response = await test.Send(new HttpMethod(method), path, "legacy", endpoint.Accepts);
+                    Assert.True(response.StatusCode == HttpStatusCode.ServiceUnavailable,
+                        $"{method} {endpoint.Template} ({endpoint.Controller}) returned {(int)response.StatusCode} under {provenance}.");
+                    Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+                    Safe(await response.Content.ReadAsStringAsync(test.Token));
+                }
+        }, provenance);
 
     [Fact]
     public Task A_name_generation_change_during_discovery_cannot_publish_the_previous_name() =>
@@ -465,7 +473,7 @@ public sealed class DriverReferenceHttpTests(PostgreSqlFixture fixture)
     }
     private static void Safe(string body)
     {
-        foreach (var forbidden in new[] { "customerId", "custId", "targetGrant", "recipientGrant", "privateHistory", "upload", ReferenceActors.Target.ToString(), ReferenceActors.Recipient.ToString() })
+        foreach (var forbidden in new[] { "customerId", "custId", "iracing_id", "targetGrant", "recipientGrant", "privateHistory", "upload", ReferenceActors.Target.ToString(), ReferenceActors.Recipient.ToString() })
             Assert.DoesNotContain(forbidden, body, StringComparison.OrdinalIgnoreCase);
     }
 }

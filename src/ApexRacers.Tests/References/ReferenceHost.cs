@@ -53,7 +53,10 @@ internal static class ReferenceHost
         builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, browser ? int.Parse(Environment.GetEnvironmentVariable("DRIVER_BROWSER_PORT") ?? "0") : 0));
         builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(primary));
         builder.Services.AddScoped(sp => new AppDbContext(sp.GetRequiredService<DbContextOptions<AppDbContext>>(), new IRacingDataScope(DataProvenance.Demo)));
-        builder.Services.AddSingleton(new IRacingDataScope(DataProvenance.Real));
+        // Real by default; the Unknown variant proves a deployment with neither iRacing flag fails closed (#590).
+        var provenance = Enum.Parse<DataProvenance>(Environment.GetEnvironmentVariable("DRIVER_REFERENCE_PROVENANCE") ?? nameof(DataProvenance.Real));
+        if (provenance == DataProvenance.Demo) throw new InvalidOperationException("The reference host never serves Demo provenance.");
+        builder.Services.AddSingleton(new IRacingDataScope(provenance));
         builder.Services.AddSingleton<TimeProvider>(clock);
         builder.Services.AddSingleton<IDriverEnforcementJournal>(history);
         builder.Services.AddSingleton<IDriverOwnershipProof, UnavailableDriverOwnershipProof>();
@@ -129,6 +132,13 @@ internal static class ReferenceHost
                 return Results.Ok();
             });
         }
+        app.MapGet("/control/endpoints", (Microsoft.AspNetCore.Routing.EndpointDataSource source) => Results.Json(source.Endpoints.OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+            .Select(e => (Endpoint: e, Action: e.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()))
+            .Where(x => x.Action is not null)
+            .Select(x => new { Controller = x.Action!.ControllerName, Template = x.Endpoint.RoutePattern.RawText ?? "",
+                Methods = x.Endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods.ToArray() ?? [],
+                // A form-file action infers a multipart Consumes constraint, which selection enforces before any filter.
+                Accepts = x.Endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IAcceptsMetadata>()?.ContentTypes.ToArray() ?? [] })));
         app.MapPost("/control/time", (DateTimeOffset at) => { clock.Set(at); return Results.Ok(); });
         app.MapPost("/control/hold/{id}/{phase}", (string id, string phase) => { gates.Hold(id, phase); return Results.Ok(); });
         app.MapPost("/control/release/{id}/{phase}", (string id, string phase) => gates.Release(id, phase) ? Results.Ok() : Results.BadRequest());

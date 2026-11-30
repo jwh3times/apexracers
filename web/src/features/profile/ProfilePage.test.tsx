@@ -19,8 +19,8 @@ vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
 }));
 
-let mockLiveFlag = true;
-let mockDemoFlag = false;
+let mockLiveFlag = false;
+let mockDemoFlag = true;
 let mockFlagsReady = true;
 
 vi.mock('../../services/api', async importOriginal => {
@@ -160,8 +160,8 @@ function renderPage() {
 describe('ProfilePage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    mockLiveFlag = true;
-    mockDemoFlag = false;
+    mockLiveFlag = false;
+    mockDemoFlag = true;
     mockFlagsReady = true;
     mockUser = {
       token: 'tok',
@@ -304,14 +304,14 @@ describe('ProfilePage', () => {
     expect(screen.getByText('576')).toBeInTheDocument();
   });
 
-  it('prompts to link iRacing when the user has no customer ID', async () => {
+  it('reads the Demo Subject Driver without any Claimed Identity', async () => {
     mockUser = { ...mockUser!, iRacingCustomerId: null };
+    mockGetProfileStats.mockResolvedValue(sampleProfile);
+    mockGetAchievements.mockResolvedValue({ customerId: 100001, awardCount: 0, awards: [] });
     renderPage();
-    await waitFor(() =>
-      expect(screen.getByRole('link', { name: /settings/i })).toHaveAttribute('href', '/settings')
-    );
-    expect(screen.getByRole('link', { name: /settings/i })).toHaveClass('underline');
-    expect(mockGetProfileStats).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByText('Licenses')).toBeInTheDocument());
+    expect(mockGetProfileStats).toHaveBeenCalled();
+    expect(mockGetAchievements).toHaveBeenCalled();
   });
 
   it('prompts to link iRacing when the API reports not linked', async () => {
@@ -415,14 +415,6 @@ describe('ProfilePage', () => {
     expect(screen.queryByText('Trophy Case')).not.toBeInTheDocument();
   });
 
-  it('does not fetch achievements when the user is not linked', async () => {
-    mockUser = { ...mockUser!, iRacingCustomerId: null };
-    renderPage();
-    await waitFor(() => expect(screen.getByText('Active Series')).toBeInTheDocument());
-    expect(mockGetAchievements).not.toHaveBeenCalled();
-    expect(screen.queryByText('Trophy Case')).not.toBeInTheDocument();
-  });
-
   it('waits for the current flag owner before reading or showing Driver evidence', async () => {
     mockFlagsReady = false;
     mockDemoFlag = true;
@@ -439,8 +431,9 @@ describe('ProfilePage', () => {
     expect(mockGetSeries).not.toHaveBeenCalled();
   });
 
-  it('hides iRacing sections and skips their fetches when iracing-live is off', async () => {
+  it('hides iRacing sections and skips their fetches when both iRacing flags are off', async () => {
     mockLiveFlag = false;
+    mockDemoFlag = false;
     mockGetMyLaps.mockResolvedValue(sampleLaps);
     mockGetProfileStats.mockResolvedValue(sampleProfile);
     renderPage();
@@ -456,6 +449,23 @@ describe('ProfilePage', () => {
     expect(mockGetProfileStats).not.toHaveBeenCalled();
     expect(mockGetAchievements).not.toHaveBeenCalled();
     expect(mockGetMyLaps).toHaveBeenCalled();
+  });
+
+  // #590: live data alone opens only the catalog; the legacy Driver reads are never attempted.
+  it('shows Active Series but skips Driver stats and trophies under live data alone', async () => {
+    mockLiveFlag = true;
+    mockDemoFlag = false;
+    mockGetMyLaps.mockResolvedValue(sampleLaps);
+    mockGetSeries.mockResolvedValue(sampleSeries);
+    renderPage();
+    await waitFor(() => expect(screen.getByText('Active Series')).toBeInTheDocument());
+    expect(screen.queryByText('Licenses')).not.toBeInTheDocument();
+    expect(screen.queryByText('Trophy Case')).not.toBeInTheDocument();
+    expect(mockGetProfileStats).not.toHaveBeenCalled();
+    expect(mockGetAchievements).not.toHaveBeenCalled();
+    const links = screen.getAllByRole('link').map(a => a.getAttribute('href') ?? '');
+    expect(links.filter(href => href.includes('/weeks/'))).toEqual([]);
+    expect(links.some(href => /^\/series\/\d+\/schedule$/.test(href))).toBe(true);
   });
 
   it('shows iRacing sections when iracing-demo is on and iracing-live is off', async () => {

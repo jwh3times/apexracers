@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using ApexRacers.Api.Dtos;
 using ApexRacers.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +12,7 @@ namespace ApexRacers.Api.Controllers;
 [Route("api/series")]
 public class ScheduleController(ScheduleService schedule) : ControllerBase
 {
+    [ProducesResponseType<SeasonScheduleDto>(StatusCodes.Status200OK)]
     [HttpGet("{id:int}/schedule")]
     public async Task<IActionResult> GetAsync(int id, CancellationToken ct)
     {

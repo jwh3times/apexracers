@@ -804,19 +804,17 @@ export const api = {
     );
   },
 
-  /** GET /api/series/:seriesId/weeks/:raceWeekIndex/cars/:carId/percentile?customerId= */
+  /** GET /api/series/:seriesId/weeks/:raceWeekIndex/cars/:carId/percentile — the Subject Driver's percentile */
   getPercentile(
     seriesId: number,
     raceWeekIndex: number,
     carId: number,
-    customerId: number,
     options?: PersonalBestEvidenceOptions,
     signal?: AbortSignal
   ): Promise<PercentileResult> {
-    const qs = new URLSearchParams({ customerId: String(customerId) });
-    appendPersonalBestEvidence(qs, options);
+    const qs = appendPersonalBestEvidence(new URLSearchParams(), options).toString();
     return request(
-      `/api/series/${seriesId}/weeks/${raceWeekIndex}/cars/${carId}/percentile?${qs}`,
+      `/api/series/${seriesId}/weeks/${raceWeekIndex}/cars/${carId}/percentile${qs ? `?${qs}` : ''}`,
       { signal }
     );
   },
@@ -961,14 +959,9 @@ export const api = {
     return request(`/api/subsessions/${id}`, { signal });
   },
 
-  /** GET /api/subsessions/:id/laps?customerId= — a driver's per-lap pace (defaults to caller) */
-  getDriverLaps(
-    subsessionId: number,
-    customerId?: number,
-    signal?: AbortSignal
-  ): Promise<DriverLaps> {
-    const qs = customerId != null ? `?customerId=${customerId}` : '';
-    return request(`/api/subsessions/${subsessionId}/laps${qs}`, { signal });
+  /** GET /api/subsessions/:id/laps — the Subject Driver's per-lap pace */
+  getDriverLaps(subsessionId: number, signal?: AbortSignal): Promise<DriverLaps> {
+    return request(`/api/subsessions/${subsessionId}/laps`, { signal });
   },
 
   /** GET /api/series/:seriesId/schedule — active-season schedule with weather, BoP, and caller Uploaded Lap presence by Track */

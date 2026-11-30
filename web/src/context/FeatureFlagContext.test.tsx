@@ -304,22 +304,37 @@ describe('FeatureFlagContext', () => {
     expect(screen.getByTestId('result')).toHaveTextContent('off');
   });
 
-  it('checks both iRacing flags even when the live flag is enabled', () => {
-    const isEnabled = vi.fn<(key: string) => boolean>(key => key === 'iracing-live');
+  // #590: live data alone (Real provenance) opens only the catalog; every legacy Driver surface is
+  // Demo-only. Demo wins when both flags are on.
+  it.each([
+    { live: false, demo: false, provenance: 'none', catalog: false, driverData: false },
+    { live: true, demo: false, provenance: 'real', catalog: true, driverData: false },
+    { live: false, demo: true, provenance: 'demo', catalog: true, driverData: true },
+    { live: true, demo: true, provenance: 'demo', catalog: true, driverData: true },
+  ])(
+    'live=$live demo=$demo presents $provenance provenance',
+    ({ live, demo, provenance, catalog, driverData }) => {
+      const isEnabled = (key: string) =>
+        (key === 'iracing-live' && live) || (key === 'iracing-demo' && demo);
 
-    function IracingConsumer() {
-      const surface = useIracingSurface();
-      return <span>{surface.enabled ? 'surface on' : 'surface off'}</span>;
+      function IracingConsumer() {
+        const surface = useIracingSurface();
+        return (
+          <span>
+            {`${surface.provenance ?? 'none'} catalog=${surface.catalog} driverData=${surface.driverData}`}
+          </span>
+        );
+      }
+
+      render(
+        <FeatureFlagContext.Provider value={{ isEnabled, ready: true }}>
+          <IracingConsumer />
+        </FeatureFlagContext.Provider>
+      );
+
+      expect(
+        screen.getByText(`${provenance} catalog=${catalog} driverData=${driverData}`)
+      ).toBeInTheDocument();
     }
-
-    render(
-      <FeatureFlagContext.Provider value={{ isEnabled, ready: true }}>
-        <IracingConsumer />
-      </FeatureFlagContext.Provider>
-    );
-
-    expect(screen.getByText('surface on')).toBeInTheDocument();
-    expect(isEnabled).toHaveBeenNthCalledWith(1, 'iracing-live');
-    expect(isEnabled).toHaveBeenNthCalledWith(2, 'iracing-demo');
-  });
+  );
 });

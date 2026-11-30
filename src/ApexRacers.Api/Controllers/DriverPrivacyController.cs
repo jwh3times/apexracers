@@ -11,6 +11,8 @@ namespace ApexRacers.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DriverPrivacyController(DriverPrivacy privacy) : ControllerBase
 {
+    [ProducesResponseType<DriverWithdrawalDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<DriverWithdrawalDto>(StatusCodes.Status202Accepted)]
     [HttpPost("withdrawal")]
     public async Task<IActionResult> WithdrawAsync(DriverWithdrawalRequest request, CancellationToken ct)
     {

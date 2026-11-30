@@ -10,22 +10,28 @@ namespace ApexRacers.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/series/{seriesId}/weeks/{raceWeekIndex}/cars/{carId}/percentile")]
-public class PercentileController(PercentileCalculationService percentile) : ControllerBase
+public class PercentileController(
+    PercentileCalculationService percentile,
+    SubjectDriverContext subjectDriverContext) : ControllerBase
 {
+    // Always the caller's Subject Driver: no caller-supplied Customer ID selects another Driver (#590, ADR 0006).
     [HttpGet]
     public async Task<IActionResult> GetPercentileAsync(
         int seriesId,
         int raceWeekIndex,
         int carId,
-        [FromQuery] long customerId,
         [FromQuery] bool includeUploadedLaps = false,
         [FromQuery] List<LapSessionType>? uploadedLapTypes = null,
         CancellationToken ct = default)
     {
-        Guid? callerUserId = Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var g) ? g : null;
+        if (!Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+            return Unauthorized();
+
+        var subjectDriverCustId = await subjectDriverContext
+            .GetRequiredSubjectDriverCustIdAsync(userId, ct);
         var evidence = PersonalBestEvidence.FromRequest(includeUploadedLaps, uploadedLapTypes);
         var result = await percentile.ComputeAndCacheAsync(
-            seriesId, raceWeekIndex, carId, customerId, evidence, callerUserId, ct);
+            seriesId, raceWeekIndex, carId, subjectDriverCustId, evidence, userId, ct);
         return result is null ? NotFound() : Ok(result);
     }
 }
