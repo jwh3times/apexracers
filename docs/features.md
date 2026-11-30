@@ -51,8 +51,9 @@ remaining provider/client/quota and deployed prerequisites.
   lap at that week's track and the gap from the field's fastest lap to it, or a dash when no
   record is available.
 - **Percentile calculation:** compare a driver's lap time against the field for a
-  series, week, and car. Eligible demo users save classified results for the Demo Driver;
-  looking up another Driver does not change that history. Canonical evidence selections retain
+  series, week, and car. The calculation is always for the signed-in User's own Subject Driver:
+  it takes no Customer ID, so no one can look up another Driver's percentile. Eligible demo users
+  save classified results for the Demo Driver. Canonical evidence selections retain
   separate histories, and refreshing the same Week replaces its contribution. Demo Subjects use
   synthetic Race Evidence; verified typed private-upload calculations retain their separate
   authorization, session-type and Race Week rules. Quarantined uploads do not supply those results.
@@ -159,8 +160,9 @@ Some iRacing-backed features require service credentials that may not be availab
 all environments. The app uses feature flags to keep those surfaces hidden or backed by
 clearly labeled synthetic demo data until live data is available.
 
-- `iracing-live` selects live iRacing data. Live collection is currently closed, so with it on, the
-  Driver pages report that they are unavailable.
+- `iracing-live` selects live iRacing data. With it on alone, only the catalog (series, schedules,
+  cars and tracks) is shown; every Driver page is hidden from navigation and shows the coming-soon
+  page, because live data serves no other Driver's Customer ID.
 - `iracing-demo` reveals the same surface with synthetic data for preview/testing.
 
 ## Architecture At A Glance

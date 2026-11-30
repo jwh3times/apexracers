@@ -160,8 +160,10 @@ src/
                           raceWeekNumber/raceWeekLabel (0-based Race Week Index → 1-based Race Week
                           Number), splitLabel (Split Index/Count → display label, null when unknown),
                           fieldSizeMessage (undersized-Field presentation copy),
+                          unrepresentedEntriesNote (Team/AI entries a Field cannot show),
                           lapEvidenceLabel/lapEvidenceDescription/isUploadedEvidence (which evidence
-                          produced a personal best)
+                          produced a personal best), seriesWeekPath (a series' current-week link:
+                          Week Detail on the Demo surface, the schedule otherwise)
                           + colocated *.test.ts siblings
   test/               ← setup.ts (Vitest global setup), apiMock.ts (shared api.ts mock factory for tests)
   App.tsx             ← route definitions, AppShell layout
@@ -240,7 +242,7 @@ The signed-in session — tokens, decoded claims, persistence, and the silent re
 | -------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AuthContext`        | `useAuth()`                                                       | User (binding over `session.ts`), login/logout, profile updates, role, alerts toggle                                                                                                      |
 | `ThemeContext`       | `useTheme()`                                                      | `auto`/`light`/`dark` theme; applies class to `<html>`; persists to API                                                                                                                   |
-| `FeatureFlagContext` | `useFeatureFlags()`, `useFeatureFlag(key)`, `useIracingSurface()` | Fetches the public/current-user flag set; exposes `isEnabled` + owner-specific `ready`, a single-key helper, and the shared live-or-demo surface state                                    |
+| `FeatureFlagContext` | `useFeatureFlags()`, `useFeatureFlag(key)`, `useIracingSurface()` | Fetches the public/current-user flag set; exposes `isEnabled` + owner-specific `ready`, a single-key helper, and the shared iRacing surface (provenance; catalog vs Driver data)          |
 | `PaceSourceContext`  | `usePaceSource()`                                                 | App-lifetime Personal Best evidence choice shared by percentile, week, recommendations, analytics, dashboard, and alerts; defaults to official Race Laps and resets when the User changes |
 
 ## Design system

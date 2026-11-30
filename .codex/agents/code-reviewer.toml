@@ -260,8 +260,9 @@ You are reviewing code changes against the established ApexRacers patterns. Be s
 **Feature flags**
 
 - Feature-flag reads belong to the context hooks: `useFeatureFlag(key)` for one key,
-  `useFeatureFlags()` when readiness matters, and `useIracingSurface()` for the
-  `iracing-live`/`iracing-demo` union. Flag consumers that reconstruct that union, show a disabled
+  `useFeatureFlags()` when readiness matters, and `useIracingSurface()` for the iRacing surface
+  (`provenance`, `catalog`, `driverData`). Flag consumers that re-derive it from `iracing-live` /
+  `iracing-demo`, gate a legacy Driver read, route or link on `catalog` instead of `driverData`, show a disabled
   fallback while `ready` is false, or conditionally call hooks.
 
 **Tests**
