@@ -18,9 +18,26 @@ export function useFeatureFlag(key: string): boolean {
   return useFeatureFlags().isEnabled(key);
 }
 
-export function useIracingSurface(): { enabled: boolean; ready: boolean } {
+export type IracingProvenance = 'demo' | 'real';
+
+export interface IracingSurface {
+  ready: boolean;
+  /** Demo when `iracing-demo` is on (it wins when both are); Real when only `iracing-live` is. */
+  provenance: IracingProvenance | null;
+  /** The Series, Schedule, Car and Track catalog, served under either provenance. */
+  catalog: boolean;
+  /**
+   * Every legacy Driver surface — standings, race detail, leaderboards, Rivals, compare,
+   * percentile, analytics and the rest. Demo-only: under Real the server withdraws or fences
+   * them because their shapes carry other Drivers' Customer IDs (#590).
+   */
+  driverData: boolean;
+}
+
+export function useIracingSurface(): IracingSurface {
   const { isEnabled, ready } = useFeatureFlags();
   const live = isEnabled('iracing-live');
   const demo = isEnabled('iracing-demo');
-  return { enabled: live || demo, ready };
+  const provenance: IracingProvenance | null = demo ? 'demo' : live ? 'real' : null;
+  return { ready, provenance, catalog: provenance !== null, driverData: provenance === 'demo' };
 }

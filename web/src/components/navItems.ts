@@ -29,9 +29,11 @@ export const AUTH_NAV: readonly NavItem[] = [
   { to: '/support', label: 'Support', icon: 'help' },
 ];
 
-// Nav paths gated behind the iRacing surface (iracing-live OR iracing-demo).
-export const GATED_NAV_PATHS: ReadonlySet<string> = new Set([
-  '/series',
+// The catalog, shown under live or demo data.
+export const CATALOG_NAV_PATHS: ReadonlySet<string> = new Set(['/series', '/cars', '/tracks']);
+
+// Legacy Driver surfaces, shown only on the Demo surface (#590).
+export const DRIVER_DATA_NAV_PATHS: ReadonlySet<string> = new Set([
   '/analytics',
   '/progression',
   '/recommendations',
@@ -39,12 +41,16 @@ export const GATED_NAV_PATHS: ReadonlySet<string> = new Set([
   '/races',
   '/leaderboards',
   '/compare',
-  '/cars',
-  '/tracks',
 ]);
 
-// When neither iracing-live nor iracing-demo is active, hide the gated entries;
-// otherwise show everything. Callers pass `iracingLive || iracingDemo`.
-export function visibleNav(items: readonly NavItem[], showGated: boolean): readonly NavItem[] {
-  return showGated ? items : items.filter(i => !GATED_NAV_PATHS.has(i.to));
+// Hides each gated entry whose surface is unavailable; callers pass useIracingSurface().
+export function visibleNav(
+  items: readonly NavItem[],
+  surface: { catalog: boolean; driverData: boolean }
+): readonly NavItem[] {
+  return items.filter(
+    i =>
+      (surface.catalog || !CATALOG_NAV_PATHS.has(i.to)) &&
+      (surface.driverData || !DRIVER_DATA_NAV_PATHS.has(i.to))
+  );
 }

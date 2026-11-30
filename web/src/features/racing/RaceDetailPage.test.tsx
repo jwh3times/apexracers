@@ -177,7 +177,23 @@ describe('RaceDetailPage', () => {
     expect(screen.getByText('-53')).toHaveClass('text-error');
   });
 
-  it("highlights the logged-in user's row", async () => {
+  // #590: "you" is the Subject Driver the laps route resolves, never the stored Claimed Identity.
+  it("highlights the Subject Driver's row without any Claimed Identity", async () => {
+    mockUser = {
+      token: 't',
+      userId: 'u1',
+      displayName: 'Me',
+      email: 'm@m.com',
+      iRacingCustomerId: null,
+      role: 'Standard',
+    };
+    mockGetSubsession.mockResolvedValue(DETAIL);
+    mockGetDriverLaps.mockResolvedValue({ ...EMPTY_LAPS, customerId: 222 });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('(you)')).toBeInTheDocument());
+  });
+
+  it('ignores a stored claim that is not the Subject Driver', async () => {
     mockUser = {
       token: 't',
       userId: 'u1',
@@ -187,8 +203,10 @@ describe('RaceDetailPage', () => {
       role: 'Standard',
     };
     mockGetSubsession.mockResolvedValue(DETAIL);
+    mockGetDriverLaps.mockRejectedValue(new Error('no laps'));
     renderPage();
-    await waitFor(() => expect(screen.getByText('(you)')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Winner')).toBeInTheDocument());
+    expect(screen.queryByText('(you)')).not.toBeInTheDocument();
   });
 
   it('shows an error message when the API fails', async () => {
@@ -205,13 +223,13 @@ describe('RaceDetailPage', () => {
 
   // ── Your Race Pace card (1.4) ─────────────────────────────────────────────
 
-  it('renders the Your Race Pace card with a lap trace for the logged-in driver', async () => {
+  it('renders the Your Race Pace card with a lap trace for the Subject Driver', async () => {
     mockUser = {
       token: 't',
       userId: 'u1',
       displayName: 'Winner',
       email: 'w@w.com',
-      iRacingCustomerId: 111, // Winner is in DETAIL.results
+      iRacingCustomerId: null, // no Claimed Identity: the Demo surface supplies the Subject Driver
       role: 'Standard',
     };
     mockGetSubsession.mockResolvedValue(DETAIL);
@@ -230,24 +248,42 @@ describe('RaceDetailPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText(/your race pace/i)).toBeInTheDocument());
-    expect(mockGetDriverLaps).toHaveBeenCalledWith(100, 111, expect.any(AbortSignal));
+    // #590: the server returns the Subject Driver's laps; no Customer ID is sent.
+    expect(mockGetDriverLaps).toHaveBeenCalledWith(100, expect.any(AbortSignal));
     expect(screen.getByRole('img', { name: /lap time trace/i })).toBeInTheDocument();
   });
 
-  it('does not request laps or show the pace card when the user did not race', async () => {
+  it('shows no pace card when the Subject Driver did not race', async () => {
     mockUser = {
       token: 't',
       userId: 'u1',
       displayName: 'Bystander',
       email: 'b@b.com',
-      iRacingCustomerId: 999, // not among DETAIL.results
+      iRacingCustomerId: null,
       role: 'Standard',
     };
+    mockGetSubsession.mockResolvedValue(DETAIL);
+    mockGetDriverLaps.mockResolvedValue({
+      ...EMPTY_LAPS,
+      customerId: 999, // not among DETAIL.results
+      laps: [
+        { lapNumber: 1, lapTimeSeconds: 66.3, incident: false, timed: true },
+        { lapNumber: 2, lapTimeSeconds: 66.7, incident: false, timed: true },
+      ],
+    });
+    renderPage();
+
+    await waitFor(() => expect(mockGetDriverLaps).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('Winner')).toBeInTheDocument());
+    expect(screen.queryByText(/your race pace/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('(you)')).not.toBeInTheDocument();
+  });
+
+  it('does not request laps for a signed-out visitor', async () => {
     mockGetSubsession.mockResolvedValue(DETAIL);
     renderPage();
 
     await waitFor(() => expect(screen.getByText('Winner')).toBeInTheDocument());
-    expect(screen.queryByText(/your race pace/i)).not.toBeInTheDocument();
     expect(mockGetDriverLaps).not.toHaveBeenCalled();
   });
 });

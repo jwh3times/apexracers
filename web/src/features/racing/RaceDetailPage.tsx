@@ -130,15 +130,8 @@ function ClassifiedTable({ rows, meCustId }: { rows: SubsessionResultRow[]; meCu
   );
 }
 
-function PaceCard({ subsessionId, customerId }: { subsessionId: number; customerId: number }) {
-  const resource = useDriverResource<DriverLaps | null>(
-    signal => api.getDriverLaps(subsessionId, customerId, signal),
-    [subsessionId, customerId],
-    { onNotLinked: { fallback: null }, onError: { fallback: null } }
-  );
-  const data = resource.status === 'ok' ? resource.data : null;
-
-  if (!data || data.laps.filter(l => l.timed).length < 2) return null;
+function PaceCard({ data }: { data: DriverLaps }) {
+  if (data.laps.filter(l => l.timed).length < 2) return null;
 
   const deg = data.degSlopeSecondsPerLap;
   return (
@@ -175,6 +168,20 @@ export default function RaceDetailPage() {
       fallbackMessage: 'Failed to load race.',
     }
   );
+  // The Subject Driver's laps: the server takes no Customer ID and resolves the Subject Driver
+  // itself (#590), so its answer — never the stored Claimed Identity — says which row is "you".
+  const lapsResource = useDriverResource<DriverLaps | null>(
+    signal => api.getDriverLaps(id, signal),
+    [id, !!user],
+    { enabled: !!user, onNotLinked: { fallback: null }, onError: { fallback: null } }
+  );
+  const laps = lapsResource.status === 'ok' ? lapsResource.data : null;
+  const subjectLaps =
+    laps &&
+    resource.status === 'ok' &&
+    resource.data.results.some(r => r.customerId === laps.customerId)
+      ? laps
+      : null;
 
   return (
     <main className="page-wrap">
@@ -224,13 +231,7 @@ export default function RaceDetailPage() {
             )}
           </div>
 
-          {user?.iRacingCustomerId != null &&
-            resource.data.results.some(r => r.customerId === user.iRacingCustomerId) && (
-              <PaceCard
-                subsessionId={resource.data.subsessionId}
-                customerId={user.iRacingCustomerId}
-              />
-            )}
+          {subjectLaps && <PaceCard data={subjectLaps} />}
 
           <div className="card-r card-shadow border border-line-2 bg-surface overflow-hidden">
             <div className="card-hp scan-texture border-b border-line-2">
@@ -243,10 +244,7 @@ export default function RaceDetailPage() {
               />
             </div>
             {resource.data.results.length > 0 ? (
-              <ClassifiedTable
-                rows={resource.data.results}
-                meCustId={user?.iRacingCustomerId ?? undefined}
-              />
+              <ClassifiedTable rows={resource.data.results} meCustId={subjectLaps?.customerId} />
             ) : (
               <p className="card-p text-body-fluid text-on-surface-variant">
                 No classified results recorded for this session.

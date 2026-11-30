@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { api, ApiError, type DistributionBin, type PercentileResult } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
 import PercentileBadge from '../../components/PercentileBadge';
 import CalculationSource from '../../components/CalculationSource';
 import { usePaceSource } from '../../context/PaceSourceContext';
@@ -65,15 +63,12 @@ export default function PercentileCarPage() {
     carId: string;
   }>();
   const location = useLocation();
-  const { user } = useAuth();
   const carName = (location.state as { carName?: string } | null)?.carName ?? `Car ${carId}`;
 
-  const [customerId, setCustomerId] = useState('');
-  const [lookedUpId, setLookedUpId] = useState<number | null>(null);
+  // Always the Subject Driver: the server takes no Customer ID, so the page never asks for
+  // one or reads the User's Claimed Identity (#590, ADR 0006).
   const { value: paceSource, setValue: setPaceSource, evidenceOptions } = usePaceSource();
-  const profileId = user?.iRacingCustomerId ?? null;
-  const effectiveId = profileId ?? lookedUpId;
-  const enabled = !!(effectiveId && seriesId && raceWeekIndex && carId);
+  const enabled = !!(seriesId && raceWeekIndex && carId);
   const resource = useDriverResource<PercentileResult | null>(
     async signal => {
       try {
@@ -81,7 +76,6 @@ export default function PercentileCarPage() {
           Number(seriesId),
           Number(raceWeekIndex),
           Number(carId),
-          effectiveId!,
           evidenceOptions,
           signal
         );
@@ -90,20 +84,13 @@ export default function PercentileCarPage() {
         throw error;
       }
     },
-    [effectiveId, seriesId, raceWeekIndex, carId, evidenceOptions],
+    [seriesId, raceWeekIndex, carId, evidenceOptions],
     { enabled, fallbackMessage: 'Failed to load percentile.' }
   );
   const loading = enabled && resource.status === 'loading';
   const result = resource.status === 'ok' ? resource.data : null;
   const notFound = resource.status === 'ok' && resource.data === null;
   const error = resource.status === 'error' ? resource.message : null;
-
-  function handleLookup(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const id = Number(customerId.trim());
-    if (!id) return;
-    setLookedUpId(id);
-  }
 
   const trackSubtitle = result
     ? [
@@ -148,56 +135,8 @@ export default function PercentileCarPage() {
         </p>
       )}
 
-      {/* Manual lookup form — only shown when no iRacing ID is saved in the profile */}
-      {!profileId && !loading && (
-        <div className="card-r card-shadow border border-line-2 bg-surface p-6 flex flex-col gap-4 mb-6">
-          <div className="flex items-start gap-3 p-3 bg-surface-container rounded-lg border border-line">
-            <span
-              className="material-symbols-outlined text-on-surface-variant text-[18px] mt-0.5 shrink-0"
-              aria-hidden="true"
-            >
-              info
-            </span>
-            <p className="text-body-fluid text-on-surface-variant">
-              Set your iRacing Customer ID in your{' '}
-              <Link to="/profile" className="text-primary-container underline hover:opacity-80">
-                profile
-              </Link>{' '}
-              to skip this step.
-            </p>
-          </div>
-
-          <form onSubmit={handleLookup} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="customer-id" className="text-body-fluid text-on-surface">
-                iRacing Customer ID
-              </label>
-              <input
-                id="customer-id"
-                type="number"
-                min="1"
-                value={customerId}
-                onChange={e => setCustomerId(e.target.value)}
-                placeholder="e.g. 100042"
-                className="bg-surface-container border border-line-2 rounded-[10px] px-4 py-2.5 font-mono text-body-fluid text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none focus:ring-1 focus:ring-primary-container/40 w-full max-w-xs"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={!customerId}
-              className="self-start inline-flex items-center gap-2 btn-fluid border-transparent bg-primary-container text-on-primary-fixed font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-              style={{
-                boxShadow: customerId ? '0 0 26px -8px var(--color-primary-container)' : undefined,
-              }}
-            >
-              Look up my percentile
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Pace source selector — shown once we have an ID to fetch for */}
-      {effectiveId !== null && !loading && (
+      {/* Pace source selector */}
+      {!loading && (
         <CalculationSource value={paceSource} onChange={setPaceSource} className="mb-6" />
       )}
 

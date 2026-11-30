@@ -6,6 +6,7 @@ import { api, IRacingNotLinkedError } from '../../services/api';
 import type { Series, UploadedBest, DriverProfile, CarAnalytics } from '../../services/api';
 import { usePaceSource } from '../../context/PaceSourceContext';
 import { PaceSourceProvider } from '../../context/PaceSourceProvider';
+import { FeatureFlagContext } from '../../context/FeatureFlagContext';
 
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ user: { displayName: 'Jerry', token: 't', userId: 'u1', email: 'j@j.com' } }),
@@ -16,20 +17,25 @@ vi.mock('../../services/api', async importOriginal => {
   return mockApiModule(importOriginal);
 });
 
-let mockLiveFlag = true;
-let mockDemoFlag = false;
-vi.mock('../../context/FeatureFlagContext', () => ({
-  useIracingSurface: () => ({ enabled: mockLiveFlag || mockDemoFlag, ready: true }),
-}));
+// The real useIracingSurface runs under a provider holding these flags.
+let mockLiveFlag = false;
+let mockDemoFlag = true;
+const flags = {
+  isEnabled: (key: string) =>
+    (key === 'iracing-live' && mockLiveFlag) || (key === 'iracing-demo' && mockDemoFlag),
+  ready: true,
+};
 
 function renderPage() {
   return render(
-    <PaceSourceProvider>
-      <MemoryRouter>
-        <EvidenceControl />
-        <DashboardPage />
-      </MemoryRouter>
-    </PaceSourceProvider>
+    <FeatureFlagContext.Provider value={flags}>
+      <PaceSourceProvider>
+        <MemoryRouter>
+          <EvidenceControl />
+          <DashboardPage />
+        </MemoryRouter>
+      </PaceSourceProvider>
+    </FeatureFlagContext.Provider>
   );
 }
 
@@ -151,8 +157,8 @@ const carAnalytics: CarAnalytics = {
 
 describe('DashboardPage', () => {
   beforeEach(() => {
-    mockLiveFlag = true;
-    mockDemoFlag = false;
+    mockLiveFlag = false;
+    mockDemoFlag = true;
     vi.clearAllMocks();
     vi.mocked(api.getSeries).mockResolvedValue([]);
     vi.mocked(api.getMyUploadedBests).mockResolvedValue([]);
@@ -334,8 +340,9 @@ describe('DashboardPage', () => {
     );
   });
 
-  it('hides iRacing widgets and skips their fetches when iracing-live is off', async () => {
+  it('hides iRacing widgets and skips their fetches when both iRacing flags are off', async () => {
     mockLiveFlag = false;
+    mockDemoFlag = false;
     vi.mocked(api.getMyUploadedBests).mockResolvedValue([baseLap]);
     renderPage();
     // Local content stays
@@ -367,6 +374,29 @@ describe('DashboardPage', () => {
     expect(api.getSeries).toHaveBeenCalled();
     expect(api.getProfileStats).toHaveBeenCalled();
     expect(api.getMyAnalytics).toHaveBeenCalled();
+  });
+
+  // #590: live data alone opens only the catalog; the legacy Driver reads are never attempted.
+  it('shows the catalog series but skips the Driver widgets and their fetches under live data alone', async () => {
+    mockLiveFlag = true;
+    mockDemoFlag = false;
+    vi.mocked(api.getSeries).mockResolvedValue([baseSeries]);
+    renderPage();
+    await waitFor(() => expect(screen.getByText('This week')).toBeInTheDocument());
+    expect(screen.queryByText('Best percentile')).not.toBeInTheDocument();
+    expect(screen.queryByText('iRating')).not.toBeInTheDocument();
+    expect(api.getSeries).toHaveBeenCalled();
+    expect(api.getProfileStats).not.toHaveBeenCalled();
+    expect(api.getMyAnalytics).not.toHaveBeenCalled();
+    const weekLinks = screen
+      .getAllByRole('link')
+      .filter(a => a.getAttribute('href')?.includes('/weeks/'));
+    expect(weekLinks).toEqual([]);
+    expect(
+      screen
+        .getAllByRole('link')
+        .some(a => a.getAttribute('href') === `/series/${baseSeries.id}/schedule`)
+    ).toBe(true);
   });
 
   it('shows the shared account-link prompt when personalization returns a typed 409', async () => {

@@ -19,25 +19,17 @@ public class SubsessionController(
     public async Task<IActionResult> GetAsync(int id, CancellationToken ct) =>
         Ok(await detail.GetAsync(id, ct));
 
-    // Per-driver lap trace. Defaults to the caller's own laps when customerId is omitted.
+    // The Subject Driver's lap trace. No caller-supplied Customer ID selects another Driver (#590, ADR 0006).
     [HttpGet("{id:int}/laps")]
     [Authorize]
-    public async Task<IActionResult> GetLapsAsync(
-        int id, [FromQuery] long? customerId, CancellationToken ct)
+    public async Task<IActionResult> GetLapsAsync(int id, CancellationToken ct)
     {
-        var subjectDriverCustId = customerId;
-        if (subjectDriverCustId is null)
-        {
-            var userIdStr = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-            if (!Guid.TryParse(userIdStr, out var userId))
-                return Unauthorized();
-            subjectDriverCustId = await subjectDriverContext
-                .GetRequiredSubjectDriverCustIdAsync(userId, ct);
-        }
+        var userIdStr = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        if (!Guid.TryParse(userIdStr, out var userId))
+            return Unauthorized();
+        var subjectDriverCustId = await subjectDriverContext
+            .GetRequiredSubjectDriverCustIdAsync(userId, ct);
 
-        return Ok(await lapData.GetDriverLapsAsync(
-            id,
-            subjectDriverContext.RequireSubjectDriverCustId(subjectDriverCustId),
-            ct));
+        return Ok(await lapData.GetDriverLapsAsync(id, subjectDriverCustId, ct));
     }
 }

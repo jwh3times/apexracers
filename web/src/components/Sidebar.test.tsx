@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import Sidebar from './Sidebar';
 import type { User } from '../context/AuthContext';
+import { FeatureFlagContext } from '../context/FeatureFlagContext';
 
 let mockUser: User | null = null;
 
@@ -10,10 +11,15 @@ vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
 }));
 
+// The real useIracingSurface runs under a provider; `mockFlag` on is the full Demo surface and
+// `mockLiveFlag` on is live data (Real provenance).
 let mockFlag = true;
-vi.mock('../context/FeatureFlagContext', () => ({
-  useIracingSurface: () => ({ enabled: mockFlag, ready: true }),
-}));
+let mockLiveFlag = false;
+const flagsValue = () => ({
+  isEnabled: (key: string) =>
+    (mockFlag && key === 'iracing-demo') || (mockLiveFlag && key === 'iracing-live'),
+  ready: true,
+});
 
 const LOGGED_IN: User = {
   token: 't',
@@ -26,9 +32,11 @@ const LOGGED_IN: User = {
 
 function renderSidebar() {
   return render(
-    <MemoryRouter>
-      <Sidebar />
-    </MemoryRouter>
+    <FeatureFlagContext.Provider value={flagsValue()}>
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>
+    </FeatureFlagContext.Provider>
   );
 }
 
@@ -37,6 +45,7 @@ describe('Sidebar', () => {
     localStorage.clear();
     mockUser = null;
     mockFlag = true;
+    mockLiveFlag = false;
   });
 
   it('shows guest nav when no user is logged in', () => {
@@ -104,6 +113,18 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: /telemetry/i })).toBeInTheDocument();
     // Gated items are gone
     expect(screen.queryByRole('link', { name: /browse series/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /analytics/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /leaderboards/i })).not.toBeInTheDocument();
+  });
+
+  // #590: live data alone shows the catalog and hides the legacy Driver surfaces.
+  it('shows only the catalog entries under live data alone', () => {
+    mockUser = LOGGED_IN;
+    mockFlag = false;
+    mockLiveFlag = true;
+    renderSidebar();
+    expect(screen.getByRole('link', { name: /browse series/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /cars/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /analytics/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /leaderboards/i })).not.toBeInTheDocument();
   });

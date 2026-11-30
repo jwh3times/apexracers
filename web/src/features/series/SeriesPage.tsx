@@ -4,9 +4,12 @@ import { api, type Series } from '../../services/api';
 import ResourceView from '../../components/ResourceView';
 import { useResource } from '../../hooks/useResource';
 import { raceWeekNumber } from '../../utils/raceWeek';
+import { seriesWeekPath } from '../../utils/seriesLink';
+import { useIracingSurface } from '../../context/FeatureFlagContext';
 
 function SeriesCard({ s }: { s: Series }) {
   const active = s.currentRaceWeekIndex != null;
+  const { driverData } = useIracingSurface();
 
   const inner = (
     <div className="card-r card-shadow border border-line-2 bg-surface overflow-hidden cursor-pointer hover:border-primary-container/30 transition-colors flex flex-col h-full">
@@ -94,7 +97,7 @@ function SeriesCard({ s }: { s: Series }) {
           </div>
           {active && (
             <span className="text-small-fluid text-primary-container font-semibold">
-              View week →
+              {driverData ? 'View week →' : 'View schedule →'}
             </span>
           )}
         </div>
@@ -102,8 +105,8 @@ function SeriesCard({ s }: { s: Series }) {
     </div>
   );
 
-  if (active) {
-    return <Link to={`/series/${s.id}/weeks/${s.currentRaceWeekIndex}`}>{inner}</Link>;
+  if (s.currentRaceWeekIndex != null) {
+    return <Link to={seriesWeekPath(s.id, s.currentRaceWeekIndex, driverData)}>{inner}</Link>;
   }
 
   return <div>{inner}</div>;

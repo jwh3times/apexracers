@@ -5,17 +5,21 @@ import NotificationsBell from './NotificationsBell';
 import { api, type RaceGuideEntry } from '../services/api';
 import { usePaceSource } from '../context/PaceSourceContext';
 import { PaceSourceProvider } from '../context/PaceSourceProvider';
+import { FeatureFlagContext } from '../context/FeatureFlagContext';
 
 let mockAlertsEnabled = true;
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ alertsEnabled: mockAlertsEnabled, user: { userId: 'user-1' } }),
 }));
 
-let mockLiveFlag = true;
-let mockDemoFlag = false;
-vi.mock('../context/FeatureFlagContext', () => ({
-  useIracingSurface: () => ({ enabled: mockLiveFlag || mockDemoFlag, ready: true }),
-}));
+// The real useIracingSurface runs under a provider holding these flags.
+let mockLiveFlag = false;
+let mockDemoFlag = true;
+const flagsValue = () => ({
+  isEnabled: (key: string) =>
+    (key === 'iracing-live' && mockLiveFlag) || (key === 'iracing-demo' && mockDemoFlag),
+  ready: true,
+});
 
 vi.mock('../services/api', async importOriginal => {
   const { mockApiModule } = await import('../test/apiMock');
@@ -38,12 +42,14 @@ function soonRace(): RaceGuideEntry {
 
 function renderBell() {
   return render(
-    <PaceSourceProvider>
-      <MemoryRouter>
-        <EvidenceControl />
-        <NotificationsBell />
-      </MemoryRouter>
-    </PaceSourceProvider>
+    <FeatureFlagContext.Provider value={flagsValue()}>
+      <PaceSourceProvider>
+        <MemoryRouter>
+          <EvidenceControl />
+          <NotificationsBell />
+        </MemoryRouter>
+      </PaceSourceProvider>
+    </FeatureFlagContext.Provider>
   );
 }
 
@@ -58,8 +64,8 @@ describe('NotificationsBell', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockAlertsEnabled = true;
-    mockLiveFlag = true;
-    mockDemoFlag = false;
+    mockLiveFlag = false;
+    mockDemoFlag = true;
     mockGetRaceGuide.mockResolvedValue([]);
     mockGetMyAnalytics.mockResolvedValue([]);
   });
@@ -116,14 +122,25 @@ describe('NotificationsBell', () => {
     expect(screen.queryByText('Notifications')).not.toBeInTheDocument();
   });
 
-  it('skips iRacing fetches and shows no badge when iracing-live flag is off', async () => {
+  it('skips iRacing fetches and shows no badge when both iRacing flags are off', async () => {
     mockLiveFlag = false;
+    mockDemoFlag = false;
     renderBell();
     // Yield so any erroneously-triggered effect would have time to run
     await new Promise(r => setTimeout(r, 0));
     expect(mockGetRaceGuide).not.toHaveBeenCalled();
     expect(mockGetMyAnalytics).not.toHaveBeenCalled();
     expect(screen.queryByText('1')).not.toBeInTheDocument(); // no badge
+  });
+
+  // #590: race guide and analytics are legacy Driver surfaces that live data alone refuses.
+  it('skips iRacing fetches under live data alone', async () => {
+    mockLiveFlag = true;
+    mockDemoFlag = false;
+    renderBell();
+    await new Promise(r => setTimeout(r, 0));
+    expect(mockGetRaceGuide).not.toHaveBeenCalled();
+    expect(mockGetMyAnalytics).not.toHaveBeenCalled();
   });
 
   it('fetches and shows a badge when iracing-demo is on and iracing-live is off', async () => {

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import TopNav from './TopNav';
 import type { User } from '../context/AuthContext';
+import { FeatureFlagContext } from '../context/FeatureFlagContext';
 import { PaceSourceProvider } from '../context/PaceSourceProvider';
 
 // ---------------------------------------------------------------------------
@@ -24,10 +25,15 @@ vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: mockUser, logout: mockLogout, alertsEnabled: false }),
 }));
 
+// The real useIracingSurface runs under a provider; `mockFlag` on is the full Demo surface and
+// `mockLiveFlag` on is live data (Real provenance).
 let mockFlag = true;
-vi.mock('../context/FeatureFlagContext', () => ({
-  useIracingSurface: () => ({ enabled: mockFlag, ready: true }),
-}));
+let mockLiveFlag = false;
+const flagsValue = () => ({
+  isEnabled: (key: string) =>
+    (mockFlag && key === 'iracing-demo') || (mockLiveFlag && key === 'iracing-live'),
+  ready: true,
+});
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -35,11 +41,13 @@ vi.mock('../context/FeatureFlagContext', () => ({
 
 function renderTopNav(initialPath = '/') {
   return render(
-    <PaceSourceProvider>
-      <MemoryRouter initialEntries={[initialPath]}>
-        <TopNav />
-      </MemoryRouter>
-    </PaceSourceProvider>
+    <FeatureFlagContext.Provider value={flagsValue()}>
+      <PaceSourceProvider>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <TopNav />
+        </MemoryRouter>
+      </PaceSourceProvider>
+    </FeatureFlagContext.Provider>
   );
 }
 
@@ -62,6 +70,7 @@ describe('TopNav', () => {
     mockUser = null;
     mockLogout.mockResolvedValue(undefined);
     mockFlag = true;
+    mockLiveFlag = false;
   });
 
   // -------------------------------------------------------------------------
@@ -327,6 +336,23 @@ describe('TopNav', () => {
     renderTopNav('/support');
     const crumb = screen.getByRole('navigation', { name: /breadcrumb/i });
     expect(within(crumb).getByText('Support')).toBeInTheDocument();
+  });
+
+  // #590: live data alone shows the catalog and hides the legacy Driver surfaces, inline and
+  // in the mobile drawer.
+  it('shows only the catalog entries under live data alone', async () => {
+    const user = userEvent.setup();
+    mockUser = { ...baseUser };
+    mockFlag = false;
+    mockLiveFlag = true;
+    renderTopNav();
+    expect(screen.getByRole('link', { name: /browse series/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /analytics/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /open navigation menu/i }));
+    expect(screen.getByRole('link', { name: /dashboard/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /browse series/i })).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /analytics/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /leaderboards/i })).not.toBeInTheDocument();
   });
 
   it('hides gated inline nav links when iracing-live is off', () => {

@@ -245,12 +245,12 @@ Policies in `Program.cs`:
   including concurrent requests: exactly one claim must persist and the loser must receive a
   non-disclosing `409 Conflict` that identifies no account. The filtered unique index, not a
   read-before-write check, is the race-safe control.
-- `GET /api/series/:id/weeks/:num/cars/:id/percentile?customerId=<X>` — the legacy query parameter remains under eligible Demo access; Real access is unavailable before binding. Demo IDs establish neither real ownership nor disclosure permission.
+- `GET /api/series/:id/weeks/:num/cars/:id/percentile` — takes no Customer ID since #590 and always computes for the caller's Subject Driver; a supplied `customerId` query value is ignored. Real access is refused by `LegacyDriverAccessGuard`. Demo IDs establish neither real ownership nor disclosure permission.
 - Test: can an unauthenticated user query percentiles?
-- Assess: is exposing other drivers' percentile data a privacy concern, or is this public race data?
+- Confirm no route returns another Driver's percentile: the arbitrary-Driver lookup was removed in #590 (ADR 0006).
 - For an eligible Demo request, test the **write**, not just the read (GHSA-cjjj-33vx-38g5): query that endpoint with a `customerId`
-  that is not the caller's Claimed Identity and confirm no `CarPercentileResult` row is cached against
-  the caller. A cache write keyed on the caller while holding a *different* synthetic Driver's figures poisons that caller's own
+  query value that is not the caller's Subject Driver and confirm it is ignored and no `CarPercentileResult` row is cached against
+  the caller for another Driver. A cache write keyed on the caller while holding a *different* synthetic Driver's figures poisons that caller's own
   "Your pct" overlay and recommendations with someone else's numbers. The eligible Demo Driver path
   (`SubjectDriverContext` resolving to `DemoData.DriverCustId`) must remain able to write.
 - `GET /api/users/me/analytics` — `/me/` in path should return only the authenticated user's data. Verify the service resolves user from JWT `sub` claim, not from a query parameter.

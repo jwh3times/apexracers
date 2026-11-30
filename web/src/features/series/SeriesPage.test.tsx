@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import SeriesPage from './SeriesPage';
 import { api, type Series } from '../../services/api';
+import { FeatureFlagContext } from '../../context/FeatureFlagContext';
 
 vi.mock('../../services/api', async importOriginal => {
   const { mockApiModule } = await import('../../test/apiMock');
@@ -26,11 +27,14 @@ function mk(overrides: Partial<Series> = {}): Series {
   };
 }
 
-function renderPage() {
+// The Demo surface by default; `live` alone is Real provenance (#590).
+function renderPage(flags: readonly string[] = ['iracing-demo']) {
   return render(
-    <MemoryRouter>
-      <SeriesPage />
-    </MemoryRouter>
+    <FeatureFlagContext.Provider value={{ isEnabled: key => flags.includes(key), ready: true }}>
+      <MemoryRouter>
+        <SeriesPage />
+      </MemoryRouter>
+    </FeatureFlagContext.Provider>
   );
 }
 
@@ -75,6 +79,16 @@ describe('SeriesPage', () => {
     await waitFor(() => {
       const link = screen.getByRole('link', { name: /GT3 Cup/ });
       expect(link).toHaveAttribute('href', '/series/1/weeks/5');
+    });
+  });
+
+  it('links a series to its schedule, not Race Week detail, under live data alone', async () => {
+    mockGetSeries.mockResolvedValue([mk()]);
+    renderPage(['iracing-live']);
+    await waitFor(() => {
+      const link = screen.getByRole('link', { name: /GT3 Cup/ });
+      expect(link).toHaveAttribute('href', '/series/1/schedule');
+      expect(link).toHaveTextContent(/view schedule/i);
     });
   });
 
