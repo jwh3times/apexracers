@@ -14,15 +14,15 @@ import { usePaceSource } from '../context/PaceSourceContext';
  */
 export default function NotificationsBell() {
   const { alertsEnabled } = useAuth();
-  const { enabled: showIracing } = useIracingSurface();
+  // Race guide and analytics are legacy Driver surfaces: Demo only (#590).
+  const { driverData: showIracing } = useIracingSurface();
   const { evidenceOptions } = usePaceSource();
   const [open, setOpen] = useState(false);
   const [alerts, setAlerts] = useState<Alert[]>([]);
 
   useEffect(() => {
-    // Only fetch when alerts are on AND the iRacing surface is available (iracing-live OR
-    // iracing-demo). The race-guide endpoint is iRacing-creds-backed, so it returns real data
-    // only under iracing-live; under iracing-demo it relies on the seeded cache (Plan 2).
+    // Only fetch when alerts are on AND the Demo surface is available; both endpoints are
+    // refused under live data alone. Demo relies on the seeded cache (Plan 2).
     if (!alertsEnabled || !showIracing) return;
     let active = true;
     void Promise.all([

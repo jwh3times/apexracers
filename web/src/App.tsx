@@ -75,14 +75,15 @@ export function AdminGuard() {
   return <Outlet />;
 }
 
-// Gate for routes behind the iRacing surface. Auth-independent: renders the
-// ComingSoon page for everyone (guest or signed-in) when neither flag is on, so deep
-// links degrade gracefully instead of 404/redirect. Shows the surface when real data
-// (iracing-live) OR synthetic demo data (iracing-demo) is available.
-export function RequireFlag() {
-  const { enabled, ready } = useIracingSurface();
-  if (!ready) return null;
-  return enabled ? <Outlet /> : <ComingSoonPage />;
+// Gate for routes behind the iRacing surface. Auth-independent: renders the ComingSoon page
+// for everyone (guest or signed-in) when the route's surface is unavailable, so deep links
+// degrade gracefully instead of 404/redirect. A `catalog` route (Series, Schedule, Cars,
+// Tracks) opens under live or demo data; every other route is a legacy Driver surface that
+// only Demo provenance serves (#590), so live data alone shows ComingSoon there.
+export function RequireFlag({ surface = 'driverData' }: { surface?: 'catalog' | 'driverData' }) {
+  const iracing = useIracingSurface();
+  if (!iracing.ready) return null;
+  return iracing[surface] ? <Outlet /> : <ComingSoonPage />;
 }
 
 function AppRoutes() {
@@ -99,10 +100,18 @@ function AppRoutes() {
       <Route path="/privacy" element={<PrivacyPolicyPage />} />
 
       <Route element={<AppShell />}>
-        {/* Public but iRacing-data-dependent → gated behind iracing-live */}
-        <Route element={<RequireFlag />}>
+        {/* Public catalog → shown under live or demo data */}
+        <Route element={<RequireFlag surface="catalog" />}>
           <Route path="/series" element={<SeriesPage />} />
           <Route path="/series/:seriesId/schedule" element={<SchedulePage />} />
+          <Route path="/cars" element={<CarsPage />} />
+          <Route path="/cars/:carId" element={<CarDetailPage />} />
+          <Route path="/tracks" element={<TracksPage />} />
+          <Route path="/tracks/:trackId" element={<TrackDetailPage />} />
+        </Route>
+
+        {/* Public legacy Driver surfaces → Demo only (#590) */}
+        <Route element={<RequireFlag />}>
           <Route path="/series/:seriesId/standings" element={<StandingsPage />} />
           <Route path="/series/:seriesId/weeks/:raceWeekIndex" element={<WeekDetailPage />} />
           <Route
@@ -114,10 +123,6 @@ function AppRoutes() {
             element={<PercentileCarPage />}
           />
           <Route path="/races/:subsessionId" element={<RaceDetailPage />} />
-          <Route path="/cars" element={<CarsPage />} />
-          <Route path="/cars/:carId" element={<CarDetailPage />} />
-          <Route path="/tracks" element={<TracksPage />} />
-          <Route path="/tracks/:trackId" element={<TrackDetailPage />} />
         </Route>
 
         {/* Everything below requires an authenticated user */}
@@ -129,7 +134,7 @@ function AppRoutes() {
           <Route path="/support" element={<SupportPage />} />
           <Route path="/settings" element={<SettingsPage key={user?.userId} />} />
 
-          {/* Authed + iRacing-data-dependent → gated behind iracing-live */}
+          {/* Authed legacy Driver surfaces → Demo only (#590) */}
           <Route element={<RequireFlag />}>
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/progression" element={<ProgressionPage />} />

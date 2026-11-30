@@ -13,6 +13,7 @@ namespace ApexRacers.Api.Controllers;
 [EnableRateLimiting("auth")]
 public class AuthController(AuthService auth, IWebHostEnvironment env) : ControllerBase
 {
+    [ProducesResponseType<MessageResponse>(StatusCodes.Status200OK)]
     [HttpPost("register")]
     public async Task<IActionResult> RegisterAsync([FromBody] RegisterRequest request, CancellationToken ct)
     {
@@ -28,6 +29,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
             "Confirm your email to sign in."));
     }
 
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("confirm-email")]
     public async Task<IActionResult> ConfirmEmailAsync([FromBody] ConfirmEmailRequest request, CancellationToken ct)
     {
@@ -35,6 +37,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return NoContent();
     }
 
+    [ProducesResponseType<AuthResultDto>(StatusCodes.Status200OK)]
     [HttpPost("login")]
     public async Task<IActionResult> LoginAsync([FromBody] LoginRequest request, CancellationToken ct)
     {
@@ -76,6 +79,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return Ok(outcome.Result);
     }
 
+    [ProducesResponseType<AuthResultDto>(StatusCodes.Status200OK)]
     [HttpPut("profile")]
     [Authorize]
     public async Task<IActionResult> UpdateProfileAsync([FromBody] UpdateProfileRequest request, CancellationToken ct)
@@ -87,6 +91,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return Ok(await auth.UpdateProfileAsync(userId, request, ct));
     }
 
+    [ProducesResponseType<AuthResultDto>(StatusCodes.Status200OK)]
     [HttpPut("role")]
     [Authorize]
     public async Task<IActionResult> UpdateRoleAsync([FromBody] UpdateRoleRequest request, CancellationToken ct)
@@ -98,6 +103,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return Ok(await auth.UpdateRoleAsync(userId, request.Role, ct));
     }
 
+    [ProducesResponseType<AuthResultDto>(StatusCodes.Status200OK)]
     [HttpPut("theme")]
     [Authorize]
     public async Task<IActionResult> UpdateThemeAsync([FromBody] UpdateThemeRequest request, CancellationToken ct)
@@ -109,6 +115,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return Ok(await auth.UpdateThemeAsync(userId, request.ThemePreference, ct));
     }
 
+    [ProducesResponseType<AuthResultDto>(StatusCodes.Status200OK)]
     [HttpPost("refresh")]
     public async Task<IActionResult> RefreshAsync([FromBody] RefreshRequest request, CancellationToken ct)
     {
@@ -122,6 +129,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         }
     }
 
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("logout")]
     public async Task<IActionResult> LogoutAsync([FromBody] RevokeRequest request, CancellationToken ct)
     {
@@ -129,6 +137,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return NoContent();
     }
 
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("change-password")]
     [Authorize]
     public async Task<IActionResult> ChangePasswordAsync([FromBody] ChangePasswordRequest request, CancellationToken ct)
@@ -141,6 +150,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return NoContent();
     }
 
+    [ProducesResponseType<ForgotPasswordResponse>(StatusCodes.Status200OK)]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPasswordAsync([FromBody] ForgotPasswordRequest request, CancellationToken ct)
     {
@@ -155,6 +165,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
             "If an account exists for that email, a password reset link has been sent."));
     }
 
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPasswordAsync([FromBody] ResetPasswordRequest request, CancellationToken ct)
     {
@@ -162,6 +173,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return NoContent();
     }
 
+    [ProducesResponseType<MessageResponse>(StatusCodes.Status200OK)]
     [HttpPost("request-email-change")]
     [Authorize]
     public async Task<IActionResult> RequestEmailChangeAsync([FromBody] RequestEmailChangeRequest request, CancellationToken ct)
@@ -175,6 +187,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return Ok(new MessageResponse("If that address is available, a confirmation email has been sent."));
     }
 
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("confirm-email-change")]
     public async Task<IActionResult> ConfirmEmailChangeAsync([FromBody] ConfirmEmailChangeRequest request, CancellationToken ct)
     {
@@ -182,6 +195,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
         return NoContent();
     }
 
+    [ProducesResponseType<AuthResultDto>(StatusCodes.Status200OK)]
     [HttpPost("callback")]
     [Authorize]
     public async Task<IActionResult> CallbackAsync(

@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ApexRacers.Api.Dtos;
@@ -33,6 +34,30 @@ internal sealed class ReferenceTopology(string primary, string independent, Guid
         if (reference is not null) request.Content = JsonContent.Create(new ScopedDriverReferenceRequest(reference));
         return await (secondHost ? Second : First).Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
     }
+    /// <summary>Sends a bodied verb the content type its endpoint accepts: JSON by default, an empty multipart form for a form-file action.</summary>
+    public async Task<HttpResponseMessage> Send(HttpMethod method, string path, string id, IReadOnlyList<string>? accepts = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ReferenceActors.Token(ReferenceActors.Recipient, "Standard"));
+        request.Headers.Add("X-Rehearsal-Writer", id);
+        if (method == HttpMethod.Post || method == HttpMethod.Put || method == HttpMethod.Patch)
+            request.Content = accepts?.Any(a => a.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase)) == true
+                ? new MultipartFormDataContent { { new StringContent("synthetic"), "note" } }
+                : new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+        return await First.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+    }
+    internal sealed record ControllerEndpoint(string Controller, string Template, string[] Methods, string[] Accepts);
+    /// <summary>Every controller endpoint the host's own endpoint data source maps.</summary>
+    public async Task<IReadOnlyList<ControllerEndpoint>> ControllerEndpoints()
+    {
+        var endpoints = await First.ControlClient.GetFromJsonAsync<ControllerEndpoint[]>("/control/endpoints", ct);
+        Assert.NotNull(endpoints); Assert.NotEmpty(endpoints);
+        Assert.All(endpoints, e => Assert.NotEmpty(e.Methods));
+        return endpoints;
+    }
+    /// <summary>A concrete path for a route template: guid parameters get a fresh Guid, every other parameter "1".</summary>
+    public static string Concrete(string template) => "/" + Regex.Replace(template.TrimStart('/'), @"\{([^}:?]+)(:[^}?]*)?\??\}",
+        m => m.Groups[2].Value.Contains("guid", StringComparison.OrdinalIgnoreCase) ? Guid.NewGuid().ToString() : "1");
     public async Task<ScopedDriverDiscoveryDto> Discover(string id = "discovery", bool secondHost = false, bool follows = false)
     {
         using var response = await Request("/api/drivers/scoped/" + (follows ? "follows" : "discovery"), id, secondHost: secondHost);
@@ -72,13 +97,13 @@ internal sealed class ReferenceTopology(string primary, string independent, Guid
         if (fresh) await store.GrantFreshCollectionAsync(proof, consent, History, ct);
         else await store.GrantAsync(proof, consent, History, ct);
     }
-    public static async Task Run(PostgreSqlFixture fixture, string name, Func<ReferenceTopology, Task> exercise)
+    public static async Task Run(PostgreSqlFixture fixture, string name, Func<ReferenceTopology, Task> exercise, DataProvenance provenance = DataProvenance.Real)
     {
         using var rootProbe = FixtureCostProbe.Begin("reference.topology");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(3));
         var ct = timeout.Token;
-        await using var test = await CreateAsync(fixture.Container.GetConnectionString(), ct, browser: name.StartsWith("browser-", StringComparison.Ordinal));
+        await using var test = await CreateAsync(fixture.Container.GetConnectionString(), ct, browser: name.StartsWith("browser-", StringComparison.Ordinal), provenance: provenance);
         var epoch = test.HistoryEpoch;
         var first = test.First; var second = test.Second;
         var passed = false;
@@ -99,7 +124,7 @@ internal sealed class ReferenceTopology(string primary, string independent, Guid
             }), CancellationToken.None);
         }
     }
-    public static async Task<ReferenceTopology> CreateAsync(string connection, CancellationToken ct, bool browser = false, int port = 0)
+    public static async Task<ReferenceTopology> CreateAsync(string connection, CancellationToken ct, bool browser = false, int port = 0, DataProvenance provenance = DataProvenance.Real)
     {
         using var setupProbe = FixtureCostProbe.Begin("reference.setup");
         async Task<string> Create(string prefix)
@@ -136,9 +161,9 @@ internal sealed class ReferenceTopology(string primary, string independent, Guid
                 await db.SaveChangesAsync(ct);
             }
         }
-        var first = await LifecycleProcess.StartReferenceAsync(primary, independent, epoch, ct, browser, port);
+        var first = await LifecycleProcess.StartReferenceAsync(primary, independent, epoch, ct, browser, port, provenance);
         LifecycleProcess second;
-        try { second = await LifecycleProcess.StartReferenceAsync(primary, independent, epoch, ct, browser); } catch { await first.DisposeAsync(); throw; }
+        try { second = await LifecycleProcess.StartReferenceAsync(primary, independent, epoch, ct, browser, provenance: provenance); } catch { await first.DisposeAsync(); throw; }
         return new ReferenceTopology(primary, independent, epoch, first, second, ct);
     }
     public async ValueTask DisposeAsync()

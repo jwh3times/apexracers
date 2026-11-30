@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using ApexRacers.Api.Dtos;
 using ApexRacers.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,10 +12,12 @@ namespace ApexRacers.Api.Controllers;
 [Route("api/tracks")]
 public class TracksController(TrackCatalogService catalog) : ControllerBase
 {
+    [ProducesResponseType<IReadOnlyList<TrackCatalogItemDto>>(StatusCodes.Status200OK)]
     [HttpGet]
     public async Task<IActionResult> ListAsync(CancellationToken ct) =>
         Ok(await catalog.ListAsync(ct));
 
+    [ProducesResponseType<TrackCatalogDetailDto>(StatusCodes.Status200OK)]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetAsync(int id, CancellationToken ct)
     {

@@ -3,6 +3,7 @@ import { PersonalDriverCard } from '../../components/DriverDisclosure';
 import { api, type DriverProfile, type UploadedBest } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useIracingSurface } from '../../context/FeatureFlagContext';
+import { seriesWeekPath } from '../../utils/seriesLink';
 import { NotLinkedCard } from '../../components/ResourceView';
 import { useResource } from '../../hooks/useResource';
 import { useDriverResource } from '../../hooks/useDriverResource';
@@ -18,14 +19,16 @@ function trackLabel(lap: UploadedBest): string {
 export default function DashboardPage() {
   const { user } = useAuth();
   const displayName = user?.displayName ?? 'Driver';
-  const { enabled: showIracing } = useIracingSurface();
+  // The catalog (series) opens under live or demo data; the legacy Driver reads (profile,
+  // analytics) are Demo-only, since live data alone refuses them (#590).
+  const { catalog: showCatalog, driverData: showIracing } = useIracingSurface();
   const { evidenceOptions } = usePaceSource();
 
   const lapsResource = useDriverResource(signal => api.getMyUploadedBests(signal), [], {
     onError: { fallback: [] },
   });
-  const seriesResource = useResource(signal => api.getSeries(signal), [showIracing], {
-    enabled: showIracing,
+  const seriesResource = useResource(signal => api.getSeries(signal), [showCatalog], {
+    enabled: showCatalog,
     onError: { fallback: [] },
   });
   const profileResource = useDriverResource<DriverProfile | null>(
@@ -122,7 +125,7 @@ export default function DashboardPage() {
       {/* KPI row — lap/series tiles + driver-stat tiles (iRating / SR / avg finish) */}
       <div className="grid-kpi mb-4">
         {/* Active series */}
-        {showIracing && (
+        {showCatalog && (
           <div className="bg-surface border border-line-2 card-r card-shadow kpi-p relative overflow-hidden">
             <div className="text-small-fluid text-on-surface-variant font-medium flex items-center gap-[7px]">
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -225,14 +228,14 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Main content — 2 col on lg+ when showIracing, single col otherwise */}
+      {/* Main content — 2 col on lg+ when the catalog shows, single col otherwise */}
       <div
-        className={`grid grid-cols-1 ${showIracing ? 'lg:grid-cols-[1.55fr_1fr]' : ''} gap-fluid`}
+        className={`grid grid-cols-1 ${showCatalog ? 'lg:grid-cols-[1.55fr_1fr]' : ''} gap-fluid`}
       >
         {/* Left column */}
         <div className="flex flex-col gap-fluid">
           {/* This week */}
-          {showIracing && (
+          {showCatalog && (
             <div className="card-r card-shadow border border-line-2 bg-surface overflow-hidden">
               <div className="scan-texture flex items-center justify-between card-hp border-b border-line-2">
                 <h3 className="text-section-head text-on-surface">This week</h3>
@@ -268,10 +271,10 @@ export default function DashboardPage() {
                       </div>
                       {s.currentRaceWeekIndex != null && (
                         <Link
-                          to={`/series/${s.id}/weeks/${s.currentRaceWeekIndex}`}
+                          to={seriesWeekPath(s.id, s.currentRaceWeekIndex, showIracing)}
                           className="inline-flex items-center gap-2 btn-fluid-sm border border-line-2 bg-surface-container text-on-surface font-semibold transition-all hover:bg-surface-container-high whitespace-nowrap"
                         >
-                          View Week
+                          {showIracing ? 'View Week' : 'View Schedule'}
                         </Link>
                       )}
                     </div>
@@ -372,7 +375,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Right column: Active series list */}
-        {showIracing && (
+        {showCatalog && (
           <div>
             <div className="card-r card-shadow border border-line-2 bg-surface overflow-hidden h-full">
               <div className="scan-texture flex items-center justify-between card-hp border-b border-line-2">
@@ -409,7 +412,7 @@ export default function DashboardPage() {
                         key={s.id}
                         to={
                           s.currentRaceWeekIndex != null
-                            ? `/series/${s.id}/weeks/${s.currentRaceWeekIndex}`
+                            ? seriesWeekPath(s.id, s.currentRaceWeekIndex, showIracing)
                             : '/series'
                         }
                         className="block px-5 py-4 hover:bg-surface-container transition-colors"

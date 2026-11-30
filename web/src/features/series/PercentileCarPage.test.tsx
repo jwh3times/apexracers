@@ -13,7 +13,8 @@ vi.mock('../../services/api', async importOriginal => {
   return mockApiModule(importOriginal);
 });
 
-// Auth mock — iRacingCustomerId drives which code path the page takes
+// The page never reads the User's Claimed Identity: the server computes for the Subject Driver
+// (#590). The mock lets a test prove a stored claim changes nothing.
 let mockIRacingCustomerId: number | null = null;
 
 vi.mock('../../context/AuthContext', () => ({
@@ -89,19 +90,20 @@ describe('PercentileCarPage', () => {
   // ── Header / name ─────────────────────────────────────────────────────────
 
   it('shows car name from route state', () => {
+    mockGetPercentile.mockReturnValue(new Promise(() => {}));
     renderPage({ state: { carName: 'Porsche 911 GT3 R (992)' } });
     expect(screen.getByText('Porsche 911 GT3 R (992)')).toBeInTheDocument();
   });
 
   it('falls back to "Car <id>" when no route state', () => {
+    mockGetPercentile.mockReturnValue(new Promise(() => {}));
     renderPage({ carId: '9001' });
     expect(screen.getByText('Car 9001')).toBeInTheDocument();
   });
 
-  // ── Auto-fetch when profile has iRacingCustomerId ─────────────────────────
+  // ── The Subject Driver only (#590) ────────────────────────────────────────
 
-  it('auto-fetches on mount when iRacingCustomerId is in auth context', async () => {
-    mockIRacingCustomerId = 100001;
+  it("fetches the Subject Driver's percentile on mount with no Customer ID", async () => {
     mockGetPercentile.mockResolvedValue(MOCK_RESULT);
 
     renderPage();
@@ -111,25 +113,36 @@ describe('PercentileCarPage', () => {
         9001,
         1,
         9001,
-        100001,
         expect.any(Object),
         expect.any(AbortSignal)
       )
     );
+    await waitFor(() => expect(screen.getByText(/you're faster than/i)).toBeInTheDocument());
   });
 
-  it('shows result without the manual form when iRacingCustomerId is set', async () => {
-    mockIRacingCustomerId = 100001;
-    mockGetPercentile.mockResolvedValue(MOCK_RESULT);
+  it('never offers a Customer ID lookup, with or without a stored claim', async () => {
+    for (const claim of [null, 100042]) {
+      mockIRacingCustomerId = claim;
+      mockGetPercentile.mockResolvedValue(MOCK_RESULT);
+      const { unmount } = renderPage();
+      await waitFor(() => expect(screen.getByText(/you're faster than/i)).toBeInTheDocument());
+      expect(screen.queryByLabelText(/iRacing Customer ID/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /look up/i })).not.toBeInTheDocument();
+      unmount();
+    }
+    for (const call of mockGetPercentile.mock.calls) expect(call).not.toContain(100042);
+  });
 
+  it('shows the percentile headline and field size', async () => {
+    mockGetPercentile.mockResolvedValue(MOCK_RESULT);
     renderPage();
 
     await waitFor(() => expect(screen.getByText(/you're faster than/i)).toBeInTheDocument());
-    expect(screen.queryByLabelText(/iRacing Customer ID/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/73\.4%/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/500/).length).toBeGreaterThan(0);
   });
 
   it('reports the field size instead of a percentile badge below the minimum', async () => {
-    mockIRacingCustomerId = 100001;
     mockGetPercentile.mockResolvedValue({
       ...MOCK_RESULT,
       sampleSize: 1,
@@ -142,8 +155,7 @@ describe('PercentileCarPage', () => {
     expect(screen.queryByText(/you're faster than/i)).not.toBeInTheDocument();
   });
 
-  it('shows not-found message on 404 during auto-fetch', async () => {
-    mockIRacingCustomerId = 100001;
+  it('shows not-found message on 404', async () => {
     // What the API actually throws: ASP.NET fills a bare NotFound() in as ProblemDetails, so
     // humanMessageFor stops at its title — the message is "Not Found", never a status line.
     mockGetPercentile.mockRejectedValue(new ApiError(404, 'Not Found'));
@@ -153,58 +165,15 @@ describe('PercentileCarPage', () => {
     await waitFor(() => expect(screen.getByText(/no race lap found/i)).toBeInTheDocument());
   });
 
-  // ── Manual form (no profile ID) ───────────────────────────────────────────
-
-  it('shows the manual form and profile link when no iRacingCustomerId', () => {
-    renderPage();
-    expect(screen.getByLabelText(/iRacing Customer ID/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /profile/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /profile/i })).toHaveClass('underline');
-  });
-
-  it('submit button is disabled when input is empty', () => {
-    renderPage();
-    expect(screen.getByRole('button', { name: /look up my percentile/i })).toBeDisabled();
-  });
-
-  it('calls getPercentile with correct ids on manual submit', async () => {
-    mockGetPercentile.mockResolvedValue(MOCK_RESULT);
+  it('shows error message on non-404 failure', async () => {
+    mockGetPercentile.mockRejectedValue(new Error('Service unavailable'));
     renderPage();
 
-    fireEvent.change(screen.getByLabelText(/iRacing Customer ID/i), {
-      target: { value: '100001' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /look up my percentile/i }));
-
-    await waitFor(() =>
-      expect(mockGetPercentile).toHaveBeenCalledWith(
-        9001,
-        1,
-        9001,
-        100001,
-        expect.any(Object),
-        expect.any(AbortSignal)
-      )
-    );
-  });
-
-  it('shows percentile result after manual submit', async () => {
-    mockGetPercentile.mockResolvedValue(MOCK_RESULT);
-    renderPage();
-
-    fireEvent.change(screen.getByLabelText(/iRacing Customer ID/i), {
-      target: { value: '100001' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /look up my percentile/i }));
-
-    await waitFor(() => expect(screen.getByText(/you're faster than/i)).toBeInTheDocument());
-    expect(screen.getAllByText(/73\.4%/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/500/).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByText(/service unavailable/i)).toBeInTheDocument());
   });
 
   it('shows stat grid with your best and field best lap times', async () => {
     mockGetPercentile.mockResolvedValue(MOCK_RESULT);
-    mockIRacingCustomerId = 100001;
     renderPage();
 
     await waitFor(() => {
@@ -217,7 +186,6 @@ describe('PercentileCarPage', () => {
 
   it('names the evidence behind your best lap', async () => {
     mockGetPercentile.mockResolvedValue(MOCK_RESULT); // yourBestLapEvidence: 'RaceLap'
-    mockIRacingCustomerId = 100001;
     renderPage();
 
     await waitFor(() => expect(screen.getByText('Race lap')).toBeInTheDocument());
@@ -227,7 +195,6 @@ describe('PercentileCarPage', () => {
     // The field is composed entirely of race laps, so a driver ranked on an uploaded lap is being
     // compared with laps of a kind theirs is not. The number alone cannot tell them that.
     mockGetPercentile.mockResolvedValue({ ...MOCK_RESULT, yourBestLapEvidence: 'UploadedLap' });
-    mockIRacingCustomerId = 100001;
     renderPage();
 
     await waitFor(() => expect(screen.getByText('Uploaded lap')).toBeInTheDocument());
@@ -239,7 +206,6 @@ describe('PercentileCarPage', () => {
       ...MOCK_RESULT,
       uploadedBestOutsideWeek: { lapSeconds: 92.418, recordedAt: '2026-03-12T18:00:00Z' },
     });
-    mockIRacingCustomerId = 100001;
     renderPage();
 
     await waitFor(() =>
@@ -252,7 +218,6 @@ describe('PercentileCarPage', () => {
 
   it('says nothing about exclusions when the bound left nothing out', async () => {
     mockGetPercentile.mockResolvedValue(MOCK_RESULT); // uploadedBestOutsideWeek: null
-    mockIRacingCustomerId = 100001;
     renderPage();
 
     await waitFor(() => expect(screen.getByText('Field best')).toBeInTheDocument());
@@ -261,7 +226,6 @@ describe('PercentileCarPage', () => {
 
   it('shows distribution chart label', async () => {
     mockGetPercentile.mockResolvedValue(MOCK_RESULT);
-    mockIRacingCustomerId = 100001;
     renderPage();
 
     await waitFor(() => expect(screen.getByText(/lap time distribution/i)).toBeInTheDocument());
@@ -273,7 +237,6 @@ describe('PercentileCarPage', () => {
       worldRecordLapSeconds: 129.0,
       worldRecordGapSeconds: 3.5,
     });
-    mockIRacingCustomerId = 100001;
     renderPage();
 
     await waitFor(() => expect(screen.getByText('World record')).toBeInTheDocument());
@@ -283,48 +246,21 @@ describe('PercentileCarPage', () => {
 
   it('omits world-record stats when no WR is available', async () => {
     mockGetPercentile.mockResolvedValue(MOCK_RESULT); // WR fields null
-    mockIRacingCustomerId = 100001;
     renderPage();
 
     await waitFor(() => expect(screen.getByText('Field best')).toBeInTheDocument());
     expect(screen.queryByText('World record')).not.toBeInTheDocument();
   });
 
-  it('shows not-found message on 404 after manual submit', async () => {
-    mockGetPercentile.mockRejectedValue(new ApiError(404, 'Not Found'));
-    renderPage();
-
-    fireEvent.change(screen.getByLabelText(/iRacing Customer ID/i), {
-      target: { value: '999999' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /look up my percentile/i }));
-
-    await waitFor(() => expect(screen.getByText(/no race lap found/i)).toBeInTheDocument());
-  });
-
-  it('shows error message on non-404 failure', async () => {
-    mockGetPercentile.mockRejectedValue(new Error('Service unavailable'));
-    renderPage();
-
-    fireEvent.change(screen.getByLabelText(/iRacing Customer ID/i), {
-      target: { value: '100001' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /look up my percentile/i }));
-
-    await waitFor(() => expect(screen.getByText(/service unavailable/i)).toBeInTheDocument());
-  });
-
   // ── CalculationSource ─────────────────────────────────────────────────────
 
-  it('shows CalculationSource pace controls when profileId is set', async () => {
-    mockIRacingCustomerId = 100001;
+  it('shows CalculationSource pace controls once loaded', async () => {
     mockGetPercentile.mockResolvedValue(MOCK_RESULT);
     renderPage();
     await waitFor(() => expect(screen.getByRole('radiogroup')).toBeInTheDocument());
   });
 
   it('switching to blend mode re-fetches with includeUploadedLaps true', async () => {
-    mockIRacingCustomerId = 100001;
     mockGetPercentile.mockResolvedValue(MOCK_RESULT);
     renderPage();
     await waitFor(() => expect(mockGetPercentile).toHaveBeenCalledTimes(1));
@@ -336,7 +272,6 @@ describe('PercentileCarPage', () => {
         9001,
         1,
         9001,
-        100001,
         expect.objectContaining({ includeUploadedLaps: true }),
         expect.any(AbortSignal)
       )

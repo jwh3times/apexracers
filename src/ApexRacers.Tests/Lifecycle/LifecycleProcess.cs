@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ApexRacers.Core;
 using ApexRacers.Tests.Helpers;
 
 namespace ApexRacers.Tests.Lifecycle;
@@ -22,8 +23,8 @@ internal sealed class LifecycleProcess(Process process, Uri address, Guid incarn
 
     public static Task<LifecycleProcess> StartAsync(string primary, string journal, CancellationToken ct) => StartCoreAsync(primary, journal, null, ct);
     public static Task<LifecycleProcess> StartCohortAsync(string primary, string journal, Guid epoch, CancellationToken ct) => StartCoreAsync(primary, journal, epoch, ct);
-    public static Task<LifecycleProcess> StartReferenceAsync(string primary, string journal, Guid epoch, CancellationToken ct, bool browser = false, int port = 0) => StartCoreAsync(primary, journal, epoch, ct, reference: true, browser: browser, port: port);
-    private static async Task<LifecycleProcess> StartCoreAsync(string primary, string journal, Guid? epoch, CancellationToken ct, bool reference = false, bool browser = false, int port = 0)
+    public static Task<LifecycleProcess> StartReferenceAsync(string primary, string journal, Guid epoch, CancellationToken ct, bool browser = false, int port = 0, DataProvenance provenance = DataProvenance.Real) => StartCoreAsync(primary, journal, epoch, ct, reference: true, browser: browser, port: port, provenance: provenance);
+    private static async Task<LifecycleProcess> StartCoreAsync(string primary, string journal, Guid? epoch, CancellationToken ct, bool reference = false, bool browser = false, int port = 0, DataProvenance provenance = DataProvenance.Real)
     {
         using var readyProbe = FixtureCostProbe.Begin("host.ready");
         var incarnation = Guid.NewGuid();
@@ -41,6 +42,7 @@ internal sealed class LifecycleProcess(Process process, Uri address, Guid incarn
         info.Environment["DRIVER_LIFECYCLE_JOURNAL"] = journal;
         info.Environment["DRIVER_LIFECYCLE_INCARNATION"] = incarnation.ToString();
         info.Environment["DRIVER_BROWSER_PORT"] = port.ToString();
+        if (reference) info.Environment["DRIVER_REFERENCE_PROVENANCE"] = provenance.ToString();
         var process = Process.Start(info) ?? throw new InvalidOperationException("Synthetic lifecycle host did not start.");
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APEXRACERS_COST_PROBE_DIR")))
             FixtureCostProbe.ProcessResource(process.Id);

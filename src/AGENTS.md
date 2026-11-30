@@ -24,9 +24,16 @@ For lifecycle transitions, protected results, recovery or copy changes, read
 `docs/research/independent-journal-adapter.md` before changing the journal adapter, its record
 layout or its settings.
 
-`LegacyDriverAccessGuard` runs before model binding. Auth, Admin, FeatureFlags, Cars, Tracks, Series
-and Schedule retain independent access; other legacy controllers require Demo provenance, and
-Telemetry is unavailable in every namespace. Denied workflows return `503` ProblemDetails with
+`LegacyDriverAccessGuard` runs before model binding. Its `RealAllowedControllers` — Auth, Admin,
+FeatureFlags, Cars, Tracks, Series, Schedule, ScopedDrivers and DriverPrivacy — are the only
+controllers Real and Unknown provenance may reach; every other controller requires Demo provenance,
+because the legacy Driver shapes it serves carry other Drivers' Customer IDs (#590), and Telemetry is
+unavailable in every namespace. A new controller stays refused until it is named there.
+`RealProvenanceContractTests` pins that set, requires every allowed action to declare its
+`[ProducesResponseType]` success types and walks them for Customer-ID-shaped properties, and allows
+a Customer ID input only on the named Demo-only compare/Rival actions and the caller's own profile
+claim; `DriverReferenceHttpTests` enumerates every other route and verb from the endpoint data source
+and requires a refusal under both Real and Unknown provenance. Denied workflows return `503` ProblemDetails with
 `no-store`. Catalog detail and Schedule omit private upload overlays. Controlled User deletion (a
 `DeleteUser` lifecycle operation) records a User-wide independent veto, atomically closes all
 historical associations, and drains every affected writer; the tombstone prevents grants across
@@ -215,7 +222,7 @@ allowance or the high-water mark could be 0, since either would silently deny th
 `postgres-specialist` the schema.
 
 - `SeriesService`, `WeekCarStatsService` — series list (one card per series, on its Current Season; the current week's distinct Driver count is returned only under Demo provenance and is `null`, never zero, otherwise, since the anonymous route sits outside `LegacyDriverAccessGuard` and Q9 of `docs/design/driver-disclosure-ownership.md` publishes no exact counts; the Car count stays); per-car week lap stats (median via `Core.FieldPercentile`). Week Detail alone adds each car's world record and the Field gap through `WorldRecordService`, looked up sequentially on the request's context; a failed lookup stops the remaining lookups (a failed cache write can leave the shared context unusable) and blanks that car and the cars after it, and the plain per-week car list makes no lookups. Current-season/current-week lookups across these two plus `ScheduleService`, `StrategyService`, `StandingsService`, `PercentileCalculationService`, and `CarRecommendationService` go through `SeasonQueries` (`src/ApexRacers.Api/Services/SeasonQueries.cs`) instead of a hand-written predicate. "Which season is current" is `Core.SeasonCalendar.CurrentSeasonId` — the season whose **first race week began most recently**, holding the slot through the inter-season gap until a later season's first race week start date arrives; iRacing flags the incoming season active before racing starts, so `Active` selects which _series_ appear, never which season backs them. A series with no season that has begun falls back to the newest active one. "Which week is the season in" is `Core.SeasonCalendar.CurrentRaceWeekIndex` (start date first, Race Week Index to break a tie), with the pre-season fallback left to the caller. Zero-based Race Week Indexes stay zero-based through persistence, APIs, route parameters, and frontend state; only upstream iRacing adapters retain `race_week_num` / `RaceWeekNum`, and only the display boundary converts an Index to a one-based Race Week Number. See `CONTEXT.md` for the canonical distinction.
-- `PercentileCalculationService` — percentile detail and world-record overlay. An explicit authenticated User whose current Demo Subject matches the requested Driver refreshes classified history through `Data.PercentileRefresh`; arbitrary Driver lookup is transient. Quarantined Uploaded Laps supply no overlay; typed Personal calculation uses its verified grant path separately.
+- `PercentileCalculationService` — percentile detail and world-record overlay, for the caller's Subject Driver only: `PercentileController` takes no Customer ID (#590, ADR 0006). An explicit authenticated User whose current Demo Subject matches the requested Driver refreshes classified history through `Data.PercentileRefresh`; a lookup with no history snapshot stays transient. Quarantined Uploaded Laps supply no overlay; typed Personal calculation uses its verified grant path separately.
 - `CarRecommendationService` — recommendation ordering and projections over shared fresh classified readings. Explicit authenticated User identity resolves Demo ownership for recommendations, Week Detail's `my-percentiles` and Strategy; stored claims never recover a history owner. Expected Percentile averages distinct eligible Weeks through the requested Week's witnessed start date across Seasons. Missing Personal Best and Fields below five contribute nothing; history never falls back to legacy rows. A projected-only car has no current Percentile Rank, Top Share or Field Size. Week Detail carries `PersonalBestLapEvidence`.
 - `PersonalBestEvidence` — request evidence policy, defaulting to Race-only, and canonical selection adapter for shared refresh. Its legacy query helper grants no history access; current readers never promote quarantined uploads.
 - `StrategyService` (+ pure `StrategyAnalysis`) — week briefing from BoP + weather + track/pit; personal overlay.
@@ -409,13 +416,10 @@ a far-future `ExpiresAt` for freshness. `DataProvenance.Demo` identifies synthet
 driver-search terms. The Seeder references `ApexRacers.Api` to reuse the real cached DTO types, so seeded
 JSON matches what live services write. **Demo caveats** (not page-breakers): `/analytics` populates lazily
 after a Recommendations/percentile visit; the race-guide board shows static "in-progress" sessions;
-`/compare` search only hits a curated term set (arbitrary terms 503 — use the suggestions list instead);
-the percentile page shows its manual customer-ID form rather than resolving the Demo Driver
-automatically. That last one is **known and accepted**, not a bug to fix: `SubjectDriverContext` is the only
-demo-aware resolver, and `PercentileController` deliberately takes a caller-supplied `customerId` so
-the page can look up _any_ Driver. A demo User has no Claimed Identity (no real `IRacingCustomerId`),
-so the `iracing_id` JWT claim the page reads first is absent and it falls through to the form. Enter
-`100001` (`DemoData.DriverCustId`) to see the Demo Driver's percentiles.
+`/compare` search only hits a curated term set (arbitrary terms 503 — use the suggestions list instead).
+The percentile page and the race-pace card resolve the Demo Driver through `SubjectDriverContext`:
+neither route takes a Customer ID, so neither can look up another Driver (#590, which retires the
+arbitrary-Driver lookup ADR 0004 once accepted; ADR 0006 supersedes it).
 
 **Provenance:** before changing acquisition, mapped caches, seeded evidence, teardown or migration,
 read `docs/research/demo-acquisition-provenance.md`. It owns the request namespace, mapped-contract,

@@ -82,9 +82,12 @@ to the current owner, including an empty map settled by a failed request. Owner 
 fail closed while refetching without treating the stale map as current.
 
 Use `useFeatureFlag(key)` for a single independent flag. Use `useIracingSurface()` anywhere the
-iRacing surface depends on `iracing-live` **OR** `iracing-demo`; it owns both unconditional key reads
-and returns `{ enabled, ready }`. Route guards render no fallback while `ready` is false, then choose
-the gated content or `ComingSoonPage`. Keep flag combination and loading decisions in these context
+iRacing surface depends on `iracing-live` or `iracing-demo`; it owns both unconditional key reads
+and returns `{ ready, provenance, catalog, driverData }`. `catalog` (Series, Schedule, Cars,
+Tracks) is true under either flag; `driverData` (every legacy Driver surface) only under Demo,
+because the server refuses those routes under Real provenance (#590). Gate a catalog read on
+`catalog` and every other iRacing read, route or link on `driverData`. Route guards render no
+fallback while `ready` is false, then choose the gated content or `ComingSoonPage`. Keep flag combination and loading decisions in these context
 hooks rather than re-deriving them in consumers.
 
 ## State management

@@ -29,7 +29,8 @@
       "requirement": "Personal consent without sharing retains owner analytics; permitted sharing exposes only the consented name/racing fields to signed-in recipients, never another Driver's Customer ID, uploads or private history. Visitors get no names/references.",
       "backend": [
         "ApexRacers.Tests.Lifecycle.DriverLifecycleHttpTests.Sharing_requires_separate_consent_and_signed_in_recipient_and_withdrawal_preserves_personal_view",
-        "ApexRacers.Tests.Services.WholeCohortCandidateTests.NamesOnlyAppearInTheirPermittedSignedInAudienceAndNeverBoostHiddenSupport"
+        "ApexRacers.Tests.Services.WholeCohortCandidateTests.NamesOnlyAppearInTheirPermittedSignedInAudienceAndNeverBoostHiddenSupport",
+        "ApexRacers.Tests.References.RealProvenanceContractTests.Real_allowed_actions_declare_response_types_that_cannot_carry_a_Customer_ID"
       ],
       "browser": [
         "two actual pages retain useful personal and consented shared data and clear withdrawal"
@@ -40,7 +41,8 @@
       ],
       "minimumBackendCases": {
         "ApexRacers.Tests.Lifecycle.DriverLifecycleHttpTests.Sharing_requires_separate_consent_and_signed_in_recipient_and_withdrawal_preserves_personal_view": 1,
-        "ApexRacers.Tests.Services.WholeCohortCandidateTests.NamesOnlyAppearInTheirPermittedSignedInAudienceAndNeverBoostHiddenSupport": 1
+        "ApexRacers.Tests.Services.WholeCohortCandidateTests.NamesOnlyAppearInTheirPermittedSignedInAudienceAndNeverBoostHiddenSupport": 1,
+        "ApexRacers.Tests.References.RealProvenanceContractTests.Real_allowed_actions_declare_response_types_that_cannot_carry_a_Customer_ID": 1
       }
     },
     {
@@ -388,7 +390,9 @@
       "id": "REF-02",
       "requirement": "Arbitrary raw Customer IDs and private follows do not authorize other-Driver lookup. Eligible views issue fresh references; withdrawn follows disappear, cannot reactivate at day 90 and are removed by day 97.",
       "backend": [
-        "ApexRacers.Tests.References.DriverReferenceHttpTests.Actual_legacy_routes_remain_unavailable_with_raw_ID_or_stale_Follow",
+        "ApexRacers.Tests.References.DriverReferenceHttpTests.Every_route_outside_the_Real_allowed_set_is_refused_with_raw_ID_outside_Demo",
+        "ApexRacers.Tests.References.RealProvenanceContractTests.No_action_binds_a_Customer_ID_except_the_named_exceptions",
+        "ApexRacers.Tests.References.RealProvenanceContractTests.The_Real_allowed_set_is_only_the_catalog_and_account_surface",
         "ApexRacers.Tests.References.DriverReferenceHttpTests.Follow_reactivation_ends_at_original_day90_with_actual_requests_and_fresh_proof",
         "ApexRacers.Tests.References.DriverReferenceHttpTests.Cleanup_physically_removes_inactive_follow_by_day97_and_User_deletion_by_day7"
       ],
@@ -398,7 +402,9 @@
         "Real provider ownership/processing and production authority are not exercised."
       ],
       "minimumBackendCases": {
-        "ApexRacers.Tests.References.DriverReferenceHttpTests.Actual_legacy_routes_remain_unavailable_with_raw_ID_or_stale_Follow": 15,
+        "ApexRacers.Tests.References.DriverReferenceHttpTests.Every_route_outside_the_Real_allowed_set_is_refused_with_raw_ID_outside_Demo": 2,
+        "ApexRacers.Tests.References.RealProvenanceContractTests.No_action_binds_a_Customer_ID_except_the_named_exceptions": 1,
+        "ApexRacers.Tests.References.RealProvenanceContractTests.The_Real_allowed_set_is_only_the_catalog_and_account_surface": 1,
         "ApexRacers.Tests.References.DriverReferenceHttpTests.Follow_reactivation_ends_at_original_day90_with_actual_requests_and_fresh_proof": 3,
         "ApexRacers.Tests.References.DriverReferenceHttpTests.Cleanup_physically_removes_inactive_follow_by_day97_and_User_deletion_by_day7": 1
       }
