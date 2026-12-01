@@ -94,7 +94,7 @@ option IDs are in the private companion; look them up with
 - **`item-list` lags writes.** A fresh item can be missing for a minute after a successful `item-add`
   or `item-edit`. Verify a new item by its id with a GraphQL `node(id:)` query instead.
 - **`item-list` returns each field under its display name with only the first character
-  lowercased.** Spaces and the other characters are kept, for built-in and custom fields alike:
+  lowercased.** Spaces and the other characters are kept, built-in fields included (not camelCase):
   `Status` reads back as `item.status`, `Linked pull requests` as `item["linked pull requests"]`,
   and this board's `Blocked by` as `item["blocked by"]` (a field spelled `Blocked By` would read
   `blocked By`). A wrong accessor makes every successful write look failed. Dump one whole item
