@@ -15,6 +15,19 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.56] - 2026-11-30
+
+### Fixed
+
+- Contributor docs: two stale agent-doc claims are corrected (#604).
+  - The board guide now says `gh project item-list` lowercases only the first character of each
+    field name, built-in fields included (`status`, `linked pull requests`), instead of claiming
+    built-in fields come back camelCase.
+  - The react-frontend agent and the header of `web/src/test/jest-dom-matchers.d.ts` no longer say
+    the jest-dom Vitest 5 fix is unreleased. jest-dom 8.0.0 ships it, but only through the
+    `@testing-library/jest-dom/vitest` entry point, which the test setup does not import, so the
+    shim is still needed. The header gives the steps to retire it. No product behavior changes.
+
 ## [16.0.55] - 2026-11-30
 
 ### Changed
@@ -2549,7 +2562,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.55...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.56...HEAD
+[16.0.56]: https://github.com/jwh3times/apexracers/compare/v16.0.55...v16.0.56
 [16.0.55]: https://github.com/jwh3times/apexracers/compare/v16.0.54...v16.0.55
 [16.0.54]: https://github.com/jwh3times/apexracers/compare/v16.0.53...v16.0.54
 [16.0.53]: https://github.com/jwh3times/apexracers/compare/v16.0.52...v16.0.53
