@@ -15,6 +15,22 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.58] - 2026-12-01
+
+### Changed
+
+- Contributor docs: the react-frontend agent's testing rules now name three places where jsdom
+  reads a page differently from a user, learned from the home-page tests in #598.
+  - A container's `textContent` runs neighbouring elements together, so a word-boundary absence
+    check over a container can pass while the word is on screen. Absence is asserted element by
+    element with `queryAllByText`.
+  - jsdom applies no `text-transform`, so where displayed casing matters the test asserts the
+    class as well as the text.
+  - jsdom doesn't name a `<figure>` from its `<figcaption>`, so the figure takes
+    `aria-labelledby`.
+
+  No product behavior changes.
+
 ## [16.0.57] - 2026-12-01
 
 ### Fixed
@@ -2582,7 +2598,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.57...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.58...HEAD
+[16.0.58]: https://github.com/jwh3times/apexracers/compare/v16.0.57...v16.0.58
 [16.0.57]: https://github.com/jwh3times/apexracers/compare/v16.0.56...v16.0.57
 [16.0.56]: https://github.com/jwh3times/apexracers/compare/v16.0.55...v16.0.56
 [16.0.55]: https://github.com/jwh3times/apexracers/compare/v16.0.54...v16.0.55
