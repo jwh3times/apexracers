@@ -117,7 +117,7 @@ src/features/<area>/    ← feature-grouped route pages, each with a colocated *
 src/pages/              ← public/static pages only (Home, Terms, Privacy, ComingSoon)
 src/pages/__tests__/    ← Vitest tests for the static pages
 src/components/         ← shared UI pieces, each with a colocated *.test.tsx sibling
-src/context/            ← React contexts (AuthContext, FeatureFlagContext, PaceSourceContext) + their Provider components
+src/context/            ← React contexts (AuthContext, ThemeContext, FeatureFlagContext, PaceSourceContext) + their Provider components
                           (AuthProvider, …), each with a colocated *.test.tsx sibling
 src/hooks/              ← independent resources (`useResource`, `resourceRequest`) and bounded
                           sensitive resources (`useDriverResource`, `driverResource`)
@@ -275,7 +275,7 @@ Icons use Material Symbols via `<span className="material-symbols-outlined" aria
 - For sensitive display changes, extend the separate built-SPA privacy cases linked from the
   project guide. A mocked hook cannot establish before-paint clearing, actual no-store headers or
   current protected dispatch across independent hosts; keep those assertions at the browser seam.
-- **Accessibility audits:** `web/e2e/a11y.spec.ts` asserts zero WCAG 2.1 A/AA violations across 5 public + 7 authed pages via `auditA11y(page)` from `web/e2e/helpers/a11y.ts` (`@axe-core/playwright`, `wcag2a`/`wcag2aa` tagset).
+- **Accessibility audits:** `web/e2e/a11y.spec.ts` asserts zero WCAG 2.1 A/AA violations across 7 public + 7 authed pages via `auditA11y(page)` from `web/e2e/helpers/a11y.ts` (`@axe-core/playwright`, `wcag2a`/`wcag2aa` tagset).
 - **Visual regression:** `web/e2e/visual.spec.ts` captures full-page `toHaveScreenshot` baselines for the stable public pages; **CI-only** (`test.skip(!process.env.CI)`) with committed Linux/Chromium PNGs under `e2e/visual.spec.ts-snapshots/`. Refresh via `e2e.yml` `workflow_dispatch` (`update_snapshots=true`) → download the `visual-baselines` artifact → commit. Never run `--update-snapshots` locally on Windows: it writes `-chromium-win32.png` files CI never reads and leaves the Linux baseline stale. After committing a PNG, check that it survived as binary (`git diff --numstat` shows `-` `-`). Defaults (animations off, caret hidden, 2% tolerance) live in `playwright.config.ts`.
 - **Accessibility design guidance:** When adding pages or new components, check whether they share the inline-accent-link or muted-caption patterns fixed in the workstream — if so, add `underline` to inline links in body text and remove any `text-on-surface-variant/60` opacity on light surfaces.
 - **Light-mode cyan accent tokens — do not revert:** Nine tokens are intentionally overridden in the `html.theme-light` and `@media (prefers-color-scheme: light) html.theme-auto` blocks in `index.css` for WCAG AA contrast. Dark mode keeps the bright `@theme` cyan defaults. Protected set — primary fills: `primary-container`, `primary-fixed-dim`, `primary` (all `#006072`); companion fills: `secondary-fixed-dim` (`#00707f`), `primary-fixed` (`#004f5e`), `secondary-fixed` (`#005e6e`); ink tokens: `on-primary-fixed`, `on-primary-container`, `on-primary-fixed-variant` (all `#eafdff`). Do not revert these or add hardcoded bright-cyan text/icons on light surfaces — they will fail WCAG AA contrast.
