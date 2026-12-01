@@ -45,8 +45,10 @@ describe('HomePage', () => {
   // #598: every claim on the page is true of the app today, or marked as an illustration or as
   // what live data will bring.
   describe('makes no claim the app does not meet today (#598)', () => {
+    // Checked element by element: a container's textContent runs neighbouring elements together
+    // ("classesLIVE"), which hides a word-boundary match.
     it.each([
-      [/\bLIVE\b/],
+      [/LIVE/],
       [/48K/],
       [/laps ingested/i],
       [/1,240/],
@@ -61,8 +63,8 @@ describe('HomePage', () => {
       [/standing/i],
       [/free for standard drivers/i],
     ])('the page does not say %s', forbidden => {
-      const { container } = renderHome();
-      expect(container).not.toHaveTextContent(forbidden);
+      renderHome();
+      expect(screen.queryAllByText(forbidden)).toEqual([]);
     });
 
     it('shows only nav items that are links, with Series leading to the series catalog', () => {
@@ -93,10 +95,18 @@ describe('HomePage', () => {
       return screen.getByRole('figure', { name: /illustration · IMSA GT3 · WATKINS GLEN/i });
     }
 
-    it('is tagged as an illustration and never reads as live, whatever the CSS casing', () => {
+    it('is tagged as an illustration and never says live, in any case', () => {
       renderHome();
       expect(board()).toHaveTextContent('WK 9 · 4,820 drivers');
-      expect(board()).not.toHaveTextContent(/\blive\b/i);
+      expect(within(board()).queryAllByText(/\blive\b/i)).toEqual([]);
+    });
+
+    it('shows each Personal Best as a gap to the User’s', () => {
+      renderHome();
+      const rows = within(board()).getAllByRole('listitem');
+      expect(rows[0]).toHaveTextContent('−0.064');
+      expect(rows[2]).toHaveTextContent('1:46.512—');
+      expect(rows[4]).toHaveTextContent('+0.061');
     });
 
     it('shows the Field Positions around the User, with the User at P192 and no driver names', () => {
@@ -127,7 +137,10 @@ describe('HomePage', () => {
       '%s carries a "With live data" tag',
       title => {
         renderHome();
-        expect(within(card(title)).getByText('With live data')).toBeInTheDocument();
+        const tag = within(card(title)).getByText('With live data');
+        // An uppercase style would display "WITH LIVE DATA", which jsdom's text cannot see.
+        expect(tag).not.toHaveClass('uppercase');
+        expect(tag).not.toHaveClass('text-eyebrow');
       }
     );
 
