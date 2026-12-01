@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link } from 'react-router';
 import { formatLapTime } from '../utils/lapTime';
 
@@ -17,23 +18,27 @@ const TIMING_ROWS = [
   { p: 5, drv: 'S. Halberg', car: 'Audi R8 LMS EVO II', t: 112.087, gap: 0.669, make: 'Audi' },
 ];
 
+// An illustration of what a weekly timing board could show. Every driver, lap time and standing
+// in it is invented sample data, and the caption says so: no live iRacing data is collected (#598).
 function TimingStrip() {
+  const captionId = useId();
   return (
-    <div className="card-r scan-texture border border-line-2 bg-surface overflow-hidden w-full max-w-[clamp(320px,38vw,580px)] shrink-0">
-      <div className="flex items-center justify-between px-[18px] py-[15px] border-b border-line-2">
+    <figure
+      aria-labelledby={captionId}
+      className="card-r scan-texture border border-line-2 bg-surface overflow-hidden w-full max-w-[clamp(320px,38vw,580px)] shrink-0"
+    >
+      <figcaption
+        id={captionId}
+        className="flex items-center justify-between px-[18px] py-[15px] border-b border-line-2"
+      >
         <div className="flex items-center gap-[9px]">
-          <span
-            className="w-2 h-2 rounded-full bg-primary-container"
-            style={{ boxShadow: '0 0 10px var(--color-primary-container)' }}
-          />
+          <span className="w-2 h-2 rounded-full bg-primary-container" />
           <span className="font-mono text-[11px] tracking-[.16em] uppercase text-primary-container font-semibold">
-            LIVE · IMSA GT3 · WATKINS GLEN
+            ILLUSTRATION · IMSA GT3 · WATKINS GLEN
           </span>
         </div>
-        <span className="font-mono text-[11px] text-on-surface-variant/50">
-          WK 9 · 4,820 drivers
-        </span>
-      </div>
+        <span className="font-mono text-[11px] text-on-surface-variant/50">Sample data</span>
+      </figcaption>
 
       {TIMING_ROWS.map(r => (
         <div
@@ -75,33 +80,38 @@ function TimingStrip() {
       ))}
 
       <div className="flex items-center justify-between px-[18px] py-[14px]">
-        <span className="text-[12.5px] text-on-surface-variant">Your standing this week</span>
+        <span className="text-[12.5px] text-on-surface-variant">Example standing</span>
         <span className="font-mono text-[10px] font-bold tracking-[.18em] px-3 py-1 rounded-[7px] bg-primary-container text-on-primary-fixed">
           TOP 4%
         </span>
       </div>
-    </div>
+    </figure>
   );
 }
 
+// Each feature states where it stands today, so the page never promises more than the app does:
+// the two analytics run only on the synthetic-data preview, and telemetry uploads are switched off.
 const FEATURES = [
   {
     icon: 'speed',
     title: 'Performance Percentiles',
+    status: 'Preview · synthetic data',
     description:
-      'See exactly where your pace ranks against every recorded lap for a car, in a series week. Surfaced as high-impact TOP X% badges.',
+      'See where a lap time ranks against the field for a car in a series week, surfaced as TOP X% badges.',
   },
   {
     icon: 'recommend',
     title: 'Edge Recommendations',
+    status: 'Preview · synthetic data',
     description:
-      'A deterministic ranking of the cars where you hold the greatest competitive advantage. Data-driven — never a guess.',
+      'Cars ranked by the lap time a driver is projected to set in each, so you can see where the edge is.',
   },
   {
     icon: 'monitoring',
     title: 'Telemetry, Decoded',
+    status: 'Planned',
     description:
-      'Drag in your .ibt files or sync straight from iRacing. Best vs. median deltas, lap volume, and trend — all in one place.',
+      'Upload your .ibt files for best vs. median deltas, lap volume, and trend — all in one place. Uploads are switched off for now.',
   },
 ];
 
@@ -126,14 +136,12 @@ export default function HomePage() {
         </div>
 
         <nav className="ml-11 hidden md:flex gap-1">
-          {['Series', 'How it works', 'Pricing'].map(l => (
-            <span
-              key={l}
-              className="inline-flex items-center h-[34px] px-4 rounded-[10px] font-medium text-[14px] text-on-surface-variant cursor-default hover:text-on-surface hover:bg-surface-container transition-colors"
-            >
-              {l}
-            </span>
-          ))}
+          <Link
+            to="/series"
+            className="inline-flex items-center h-[34px] px-4 rounded-[10px] font-medium text-[14px] text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+          >
+            Series
+          </Link>
         </nav>
 
         <div className="ml-auto flex items-center gap-[10px]">
@@ -174,8 +182,10 @@ export default function HomePage() {
           </h1>
 
           <p className="text-[17px] text-on-surface-variant mt-[22px] max-w-[44ch] leading-[1.55]">
-            ApexRacers turns the iRacing leaderboard into real-time percentile intelligence — so you
-            always know which car, which series, and which corner is costing you the win.
+            ApexRacers is being built to turn iRacing results into percentile intelligence — so you
+            know which car and which series give you the best shot at the win. Live iRacing data
+            isn&apos;t connected yet: anything you see about races and drivers today is labelled
+            synthetic demo data.
           </p>
 
           <div className="flex gap-3 mt-[30px] flex-wrap">
@@ -195,11 +205,11 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="flex gap-7 mt-[38px]">
+          <div className="flex flex-wrap gap-x-7 gap-y-4 mt-[38px]">
             {[
-              ['48K', 'laps ingested / day'],
-              ['1,240', 'active series'],
-              ['A→D', 'all license classes'],
+              ['Free', 'for Standard drivers'],
+              ['Synthetic', 'preview data'],
+              ['Planned', 'live iRacing data'],
             ].map(([v, l]) => (
               <div key={l}>
                 <div className="font-mono text-[23px] font-bold">{v}</div>
@@ -220,8 +230,13 @@ export default function HomePage() {
               key={f.title}
               className="card-r card-shadow border border-line-2 bg-surface card-p flex flex-col gap-fluid"
             >
-              <div className="w-11 h-11 rounded-[12px] grid place-items-center bg-primary-container/[0.16] text-primary-container border border-primary-container/40">
-                <span className="material-symbols-outlined text-[22px]">{f.icon}</span>
+              <div className="flex items-center justify-between gap-3">
+                <div className="w-11 h-11 rounded-[12px] grid place-items-center bg-primary-container/[0.16] text-primary-container border border-primary-container/40">
+                  <span className="material-symbols-outlined text-[22px]">{f.icon}</span>
+                </div>
+                <span className="font-mono text-[10px] tracking-[.14em] uppercase font-semibold px-[10px] py-1 rounded-full border border-line-2 text-on-surface-variant">
+                  {f.status}
+                </span>
               </div>
               <h3 className="m-0 text-[18px] font-bold tracking-[-0.01em]">{f.title}</h3>
               <p className="m-0 text-[13.5px] text-on-surface-variant leading-[1.55]">
