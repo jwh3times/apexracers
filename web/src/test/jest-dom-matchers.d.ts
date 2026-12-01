@@ -18,9 +18,10 @@
 // the asymmetric matchers together. The type parameters must match Vitest's own declaration exactly,
 // defaults included, or the merge fails the same silent way.
 //
-// Upstream tracks this as testing-library/jest-dom#738, open since 2026-09-06 with no fix released;
-// 7.0.1 is the latest published version. **Delete this file when jest-dom ships Vitest 5 support**
-// and confirm `npm run build` still passes — if the augmentation has landed upstream, this one
+// Upstream tracked this as testing-library/jest-dom#738, opened 2026-09-06 and closed 2026-11-19
+// when 8.0.0 shipped Vitest 5 support (`interface Assertion<R, T>` in its `types/vitest.d.ts`).
+// This repository has used 8.0.0 since 2026-11-24, so **this file is due for deletion**: remove it
+// and confirm `npm run build` still passes — now that the augmentation has landed upstream, this one
 // becomes redundant rather than harmful, but there is no reason to keep two.
 import type { TestingLibraryMatchers } from '@testing-library/jest-dom/matchers';
 
