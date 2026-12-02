@@ -15,6 +15,16 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.62] - 2026-12-02
+
+### Fixed
+
+- Lap times whose seconds round up to a whole minute now carry into the minutes (#612). A time
+  such as 59.9999 s showed as `0:60.000` and now shows `1:00.000`, wherever the app formats lap
+  times: series, catalog, driver, telemetry and comparison pages. Every other lap time displays
+  exactly as before, including how half-millisecond values round. The shared formatter now has its
+  own colocated test.
+
 ## [16.0.61] - 2026-12-01
 
 ### Fixed
@@ -2625,7 +2635,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.61...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.62...HEAD
+[16.0.62]: https://github.com/jwh3times/apexracers/compare/v16.0.61...v16.0.62
 [16.0.61]: https://github.com/jwh3times/apexracers/compare/v16.0.60...v16.0.61
 [16.0.60]: https://github.com/jwh3times/apexracers/compare/v16.0.59...v16.0.60
 [16.0.59]: https://github.com/jwh3times/apexracers/compare/v16.0.58...v16.0.59
