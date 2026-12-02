@@ -87,11 +87,11 @@ display expiry, withdrawal, resumption and useful Demo behavior. CI runs them af
 Read the [browser validity record](../docs/research/driver-browser-validity.md) for topology,
 commands and limits; these cases do not certify Live authorization or deployed backup expiry.
 
-**Accessibility audits:** `web/e2e/a11y.spec.ts` runs WCAG 2.1 A/AA axe-core checks across 5 public
+**Accessibility audits:** `web/e2e/a11y.spec.ts` runs WCAG 2.1 A/AA axe-core checks across 7 public
 pages and 7 authenticated pages and asserts zero violations. The shared helper
 `web/e2e/helpers/a11y.ts` exports `auditA11y(page, opts?)` (runs `@axe-core/playwright` against the
-`wcag2a`/`wcag2aa` tagset) and `formatViolations(violations)` (human-readable summary for test
-failure output).
+`wcag2a`/`wcag2aa` tagset), `formatViolations(violations)` (human-readable summary for test
+failure output) and `gotoAndSettle(page, path)` (waits for the route to render before an audit).
 
 **Functional specs:** `auth.spec.ts` (logout; registration-enumeration, unconfirmed-account, and
 throttled-sign-in coverage for GHSA-72v6-mw4c-q96r and GHSA-28pc-cx5w-g6jp; password reset — reading the emailed link back out of
@@ -99,7 +99,8 @@ the Development mail drop via `e2e/helpers/mail.ts` — set `E2E_MAIL_DIR` if th
 `DEV_MAIL_DROP_PATH` is not the compose default),
 `telemetry.spec.ts` (unavailable upload and My Laps responses, including valid `.ibt` recordings,
 forged Demo namespace headers and unknown catalog IDs),
-`admin.spec.ts` (provisions an Admin, then axe-audits `/admin`), and `gating.spec.ts` (feature-flag
+`account-reauth.spec.ts` (changing the iRacing identity or verifying the email requires the current
+password), `admin.spec.ts` (provisions an Admin, then axe-audits `/admin`), and `gating.spec.ts` (feature-flag
 gating — gated routes render synthetic demo content when `iracing-demo` is on, ComingSoon when off).
 
 **Content Security Policy:** `csp.spec.ts` checks the built SPA with enforcement enabled, including
@@ -121,11 +122,14 @@ e2e/
   fixtures/
     demo-session.ibt  ← committed .ibt telemetry fixture (from FakeIbtBuilder)
   helpers/
-    a11y.ts           ← auditA11y() / formatViolations() — shared axe-core helper
+    a11y.ts           ← auditA11y() / formatViolations() / gotoAndSettle() — shared axe-core helper
     admin.ts          ← promoteToAdmin() — swaps a test user to the Admin role
     db.ts             ← runSql() — psql / docker-compose SQL runner
+    mail.ts           ← waitForEmail(), waitForEmailedLink(), waitForEmailedToken() — Development mail drop reader
     users.ts          ← registerNewUser(), confirmEmail(), login(), logout() test-user helpers
-  a11y.spec.ts        ← WCAG 2.1 A/AA audits: 5 public + 7 authed pages (axe-core)
+  a11y.spec.ts        ← WCAG 2.1 A/AA audits: 7 public + 7 authed pages (axe-core)
+  a11y-gated.spec.ts  ← axe audits of every iRacing-gated route under iracing-demo (E2E_DEMO=1)
+  account-reauth.spec.ts ← current-password re-authentication for iRacing identity and email changes
   admin.spec.ts       ← provisions an Admin and axe-audits /admin
   auth.spec.ts        ← logout, registration/confirm-email, and password-reset auth flows
   csp.spec.ts         ← built-SPA resource policy and Development Scalar checks
