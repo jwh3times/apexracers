@@ -15,6 +15,16 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.60] - 2026-12-01
+
+### Removed
+
+- Frontend tests: the local `web/src/test/jest-dom-matchers.d.ts` type shim is gone (#606). The
+  Vitest setup now imports `@testing-library/jest-dom/vitest`, the entry point through which
+  jest-dom 8.0.0 supplies its own Vitest 5 matcher types, so `toBeInTheDocument` and the other
+  matchers type-check without a local declaration. The react-frontend agent's note about the shim
+  is removed with it. No product behavior changes.
+
 ## [16.0.59] - 2026-12-01
 
 ### Changed
@@ -2604,7 +2614,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.59...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.60...HEAD
+[16.0.60]: https://github.com/jwh3times/apexracers/compare/v16.0.59...v16.0.60
 [16.0.59]: https://github.com/jwh3times/apexracers/compare/v16.0.58...v16.0.59
 [16.0.58]: https://github.com/jwh3times/apexracers/compare/v16.0.57...v16.0.58
 [16.0.57]: https://github.com/jwh3times/apexracers/compare/v16.0.56...v16.0.57
