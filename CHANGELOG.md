@@ -15,6 +15,17 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.63] - 2026-12-02
+
+### Fixed
+
+- Frontend docs and the frontend agent guide name the percentile helpers `web/src/utils/percentile.ts`
+  actually exports, `topShareLabel` and `percentileLabel`, instead of the retired `toTopPercent` and
+  `topPercentLabel` (#614). They now say `PercentileBadge` takes the API's server-computed
+  `topSharePercent` and shows it with no conversion, rather than converting a raw percentile rank.
+  The `web/AGENTS.md` Utilities list gains `fieldSizeMessage` and no longer groups `PercentileBadge`
+  with the charts that render nothing below their minimum data points. No product behavior changes.
+
 ## [16.0.62] - 2026-12-02
 
 ### Fixed
@@ -2635,7 +2646,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.62...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.63...HEAD
+[16.0.63]: https://github.com/jwh3times/apexracers/compare/v16.0.62...v16.0.63
 [16.0.62]: https://github.com/jwh3times/apexracers/compare/v16.0.61...v16.0.62
 [16.0.61]: https://github.com/jwh3times/apexracers/compare/v16.0.60...v16.0.61
 [16.0.60]: https://github.com/jwh3times/apexracers/compare/v16.0.59...v16.0.60

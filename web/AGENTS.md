@@ -41,8 +41,8 @@ Footer); `web/src/App.tsx` is the route list.
   surface via shared `visibleNav`: catalog entries under either flag, Driver entries under Demo
   only), `NotificationsBell` (client-derived alerts via pure
   `deriveAlerts`), `DemoBanner` (shows while `iracing-demo` on), `Footer`, and the SVG charts
-  `Sparkline` / `PercentileBadge` / `LapTraceChart` / `IRatingCompareChart` (each returns `null` below
-  its minimum data points — guard the wrapper).
+  `Sparkline` / `LapTraceChart` / `IRatingCompareChart` (each returns `null` below its minimum data
+  points — guard the wrapper) and the `PercentileBadge` ring (always renders its `topSharePercent`).
   `DriverDisclosure` supplies bounded protected personal/shared cards and own-User withdrawal;
   positive protected output remains limited to the controlled synthetic topology.
 - **Contexts** (`web/src/context/`): `AuthContext` (signed-in user, login/logout, `alertsEnabled` — a
@@ -52,8 +52,8 @@ Footer); `web/src/App.tsx` is the route list.
   `useFeatureFlag(key)` handles one key; `useIracingSurface()` owns the provenance and its catalog/Driver surfaces), and
   `PaceSourceContext` (the app-lifetime official-only vs. Uploaded-Lap evidence choice; resets when
   the signed-in User changes).
-- **Utilities** (`web/src/utils/`): import the shared `formatLapTime`, `toTopPercent` /
-  `topPercentLabel`, `deriveAlerts`, `breadcrumbs`, `raceWeekNumber` / `raceWeekLabel`, `splitLabel`, `unrepresentedEntriesNote`,
+- **Utilities** (`web/src/utils/`): import the shared `formatLapTime`, `topShareLabel` /
+  `percentileLabel`, `fieldSizeMessage`, `deriveAlerts`, `breadcrumbs`, `raceWeekNumber` / `raceWeekLabel`, `splitLabel`, `unrepresentedEntriesNote`,
   `lapEvidenceLabel` / `lapEvidenceDescription` / `isUploadedEvidence`, `seriesWeekPath` — **don't**
   re-inline these in pages. `raceWeekNumber(index)` / `raceWeekLabel(index)` convert the zero-based
   Race Week Index the API/router carry into the one-based Race Week Number drivers read (`CONTEXT.md`
