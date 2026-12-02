@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 
 // Node 26 exposes globalThis.localStorage as undefined when --localstorage-file is absent.
 // jsdom's window.localStorage may also be absent with an opaque (about:blank) origin.
