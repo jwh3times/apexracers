@@ -160,7 +160,7 @@ src/
                           session.ts (signed-in session: tokens, claims, persistence, silent
                           refresh), driverDisclosure.ts (browser invalidation and pending
                           withdrawal veto), db.ts (IndexedDB helpers) + colocated *.test.ts siblings
-  utils/              ← formatLapTime, toTopPercent/topPercentLabel, deriveAlerts, breadcrumbs,
+  utils/              ← formatLapTime, topShareLabel/percentileLabel, deriveAlerts, breadcrumbs,
                           raceWeekNumber/raceWeekLabel (0-based Race Week Index → 1-based Race Week
                           Number), splitLabel (Split Index/Count → display label, null when unknown),
                           fieldSizeMessage (undersized-Field presentation copy),
@@ -174,9 +174,10 @@ src/
   index.css           ← Tailwind base + fluid design token utilities
 ```
 
-`PercentileBadge` accepts the API's higher-is-better percentile rank and owns the conversion to the
-displayed lower-is-better `TOP X%` value through `toTopPercent`. Pass the raw rank to the badge; use
-`topPercentLabel` when only the formatted label is needed. Callers must honor the API's
+`PercentileBadge` takes the API's server-computed, lower-is-better `topSharePercent` and displays it
+as `TOP X%` with no client-side conversion: the share cannot be recovered from the higher-is-better
+percentile rank. Use `topShareLabel` when only the formatted Top Share label is needed, and
+`percentileLabel` to format a Percentile Rank. Callers must honor the API's
 `isPercentilePresentable` value before rendering percentile, position, or top-share headlines; use
 `fieldSizeMessage` for the undersized-Field explanation. The threshold itself belongs to
 `ApexRacers.Core.FieldPercentile`, not the frontend.
