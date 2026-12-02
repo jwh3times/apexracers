@@ -15,6 +15,17 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.61] - 2026-12-01
+
+### Fixed
+
+- Frontend README: the accessibility-audit description now says `web/e2e/a11y.spec.ts` audits 7
+  public pages, not 5 (#610). Both the **Accessibility audits** paragraph and the `e2e/`
+  file-structure listing match the spec's `PUBLIC_PAGES` and `AUTHED_PAGES` lists (7 public, 7
+  authenticated). The `e2e/` listing also gains the tracked files it was missing
+  (`helpers/mail.ts`, `a11y-gated.spec.ts`, `account-reauth.spec.ts`), and the shared a11y helper's
+  description names `gotoAndSettle()`. No product behavior changes.
+
 ## [16.0.60] - 2026-12-01
 
 ### Removed
@@ -2614,7 +2625,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.60...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.61...HEAD
+[16.0.61]: https://github.com/jwh3times/apexracers/compare/v16.0.60...v16.0.61
 [16.0.60]: https://github.com/jwh3times/apexracers/compare/v16.0.59...v16.0.60
 [16.0.59]: https://github.com/jwh3times/apexracers/compare/v16.0.58...v16.0.59
 [16.0.58]: https://github.com/jwh3times/apexracers/compare/v16.0.57...v16.0.58
