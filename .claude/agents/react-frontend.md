@@ -130,9 +130,11 @@ src/test/               ← setup.ts (Vitest global setup), apiMock.ts (shared a
 
 ### Percentile display contract
 
-API percentile ranks are higher-is-better. Pass the raw `percentileRank` to `PercentileBadge`, which
-owns the lower-is-better `TOP X%` conversion through `utils/percentile.toTopPercent`. When only text
-is needed, use `topPercentLabel`; never invert or floor the rank in a page or another component.
+API percentile ranks are higher-is-better, and the lower-is-better `TOP X%` share cannot be derived
+from them on the client (the rank splits ties and counts the Subject Driver in its own denominator). Pass the
+API's server-computed `topSharePercent` to `PercentileBadge`, which displays it with no conversion.
+When only text is needed, use `utils/percentile.topShareLabel` for a Top Share and `percentileLabel`
+for a Percentile Rank; never invert or floor the rank in a page or another component.
 Recommendation rows also carry `expectedPercentile`, the historical average used to project pace.
 Never label it as a Percentile Rank or convert it to a Top Share: a projected-only row has
 `percentileRank`, `topSharePercent`, and `fieldSize` null and must label the Expected Percentile.
