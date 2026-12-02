@@ -87,7 +87,7 @@ display expiry, withdrawal, resumption and useful Demo behavior. CI runs them af
 Read the [browser validity record](../docs/research/driver-browser-validity.md) for topology,
 commands and limits; these cases do not certify Live authorization or deployed backup expiry.
 
-**Accessibility audits:** `web/e2e/a11y.spec.ts` runs WCAG 2.1 A/AA axe-core checks across 5 public
+**Accessibility audits:** `web/e2e/a11y.spec.ts` runs WCAG 2.1 A/AA axe-core checks across 7 public
 pages and 7 authenticated pages and asserts zero violations. The shared helper
 `web/e2e/helpers/a11y.ts` exports `auditA11y(page, opts?)` (runs `@axe-core/playwright` against the
 `wcag2a`/`wcag2aa` tagset) and `formatViolations(violations)` (human-readable summary for test
@@ -125,7 +125,7 @@ e2e/
     admin.ts          ← promoteToAdmin() — swaps a test user to the Admin role
     db.ts             ← runSql() — psql / docker-compose SQL runner
     users.ts          ← registerNewUser(), confirmEmail(), login(), logout() test-user helpers
-  a11y.spec.ts        ← WCAG 2.1 A/AA audits: 5 public + 7 authed pages (axe-core)
+  a11y.spec.ts        ← WCAG 2.1 A/AA audits: 7 public + 7 authed pages (axe-core)
   admin.spec.ts       ← provisions an Admin and axe-audits /admin
   auth.spec.ts        ← logout, registration/confirm-email, and password-reset auth flows
   csp.spec.ts         ← built-SPA resource policy and Development Scalar checks
