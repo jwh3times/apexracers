@@ -89,11 +89,11 @@ The running of one Split and the results it produced, addressed by its iRacing s
 _Avoid_: Session, Event, Split
 
 **Event Type**:
-What a Subsession was held for — practice, qualifying, time trial, or race. It describes the whole Subsession, not any one segment of it.
+What a Subsession was held for — practice, qualifying, time trial, time attack, or race. It describes the whole Subsession, not any one segment of it.
 _Avoid_: Session type, Sim Session Type, Category
 
 **Sim Session**:
-One timed segment run in sequence within a Subsession, addressed by its simulation session number. The race segment is number 0; segments preceding it count down from -1.
+One timed segment run in sequence within a Subsession, addressed by its simulation session number, whose numbering differs between iRacing's results and recorded telemetry.
 _Avoid_: Session, Subsession, Stint, Segment
 
 **Sim Session Type**:
