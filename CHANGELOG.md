@@ -15,6 +15,16 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.65] - 2026-12-03
+
+### Added
+
+- `docs/adr/0009-retired-upload-session-types-stay-in-policy-v1.md` records the decision to retire the Uploaded Lap types `TimeTrial` and `LoneQualify` in place instead of moving to version 2 of the percentile selection policy. Real `.ibt` captures showed that an Uploaded Lap's type must be the Sim Session Type it was driven in (Practice, Qualifying or Race), so neither value will be produced. Both keep their enum numbers and their place in version 1's reviewed mask, because a version-2 policy would invalidate every stored reading to remove two values no stored row has ever carried. The code change that applies it follows under #193.
+
+### Changed
+
+- `CONTEXT.md` adds time attack to the **Event Type** list. It no longer says a **Sim Session**'s race segment is number 0 with earlier segments counting down from -1: that numbering differs between iRacing's results and recorded telemetry.
+
 ## [16.0.64] - 2026-12-02
 
 ### Changed
@@ -2652,7 +2662,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.64...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.65...HEAD
+[16.0.65]: https://github.com/jwh3times/apexracers/compare/v16.0.64...v16.0.65
 [16.0.64]: https://github.com/jwh3times/apexracers/compare/v16.0.63...v16.0.64
 [16.0.63]: https://github.com/jwh3times/apexracers/compare/v16.0.62...v16.0.63
 [16.0.62]: https://github.com/jwh3times/apexracers/compare/v16.0.61...v16.0.62
