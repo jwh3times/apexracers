@@ -115,8 +115,8 @@ option IDs are in the private companion; look them up with
 - **Setting `Status` to `Done` closes the linked issue.** The board's own workflow closes it within
   about a second, attributed to whoever set the Status, with no PR involved (seen 2026-12-03). A
   `gh issue close --comment` run after that finds the issue already closed and drops the comment. To
-  close an issue by hand with a closing comment, run `gh issue close --comment` first, then set
-  `Done`.
+  close an issue by hand with a closing comment, comment and close it first (**Close** under
+  Conventions), then set `Done`.
 - **Blocking across repositories:** `--add-blocked-by` resolves the blocker in the same repository,
   so a private follow-up blocked by a public issue needs the REST form from **Blocking** above,
   posted to the private repository with the public issue's database id. The edge clears itself when
