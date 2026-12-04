@@ -192,7 +192,7 @@ data ingestion"). Use the Seeder for local data.
 
 ## Ports
 
-All ports used across the project's config files (`docker-compose.yml`, `Dockerfile`, `launchSettings.json`, `vite.config.ts`, and the `.env` files):
+All ports used across the project's config files (`docker-compose.yml`, `Dockerfile`, `launchSettings.json`, `vite.config.ts`, the Playwright configs, and the `.env` files):
 
 | Port   | Service                  | Defined in                                                                                          | Notes                                                                   |
 | ------ | ------------------------ | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -200,18 +200,26 @@ All ports used across the project's config files (`docker-compose.yml`, `Dockerf
 | `5050` | pgAdmin (host)           | `docker-compose.yml` (`${PGADMIN_PORT:-5050}:80`)                                                   | Host port; override with `PGADMIN_PORT`                                 |
 | `8080` | API (Docker)             | `docker-compose.yml` (`${API_PORT:-8080}:8080`), `Dockerfile` (`EXPOSE`), `.env`, `web/.env.docker` | Host port; override with `API_PORT`. Container always listens on `8080` |
 | `5000` | API (local `dotnet run`) | `launchSettings.json`, `vite.config.ts` (proxy fallback)                                            | Default when running the API directly                                   |
-| `5173` | Vite dev server          | Vite default (not pinned in `vite.config.ts`)                                                       | Auto-increments if the port is taken                                    |
+| `5173` | Vite dev server          | `vite.config.ts` (`server.port`, `strictPort`)                                                      | Fails if the port is taken; the API's `ViteDev` CORS origin expects it  |
+| `4173` | Vite preview             | `vite.config.ts` (`preview.port`, `strictPort`)                                                     | `npm run preview`; fails if the port is taken                           |
+| `8185` | Privacy test host        | `web/playwright.privacy.config.ts`, `src/ApexRacers.Tests/References/BrowserFixture.cs`             | Synthetic browser/privacy rehearsal only                                |
+| `8186` | BrowserDemoHost          | `web/playwright.privacy.config.ts`, `src/ApexRacers.Tests/References/BrowserDemoHost.cs`            | Synthetic browser/privacy rehearsal only                                |
 | `443`  | API (cloud deployment)   | `web/.env.cloud`                                                                                    | Configure with the maintainer-provided cloud API base URL.              |
 
 The ingestion worker (`ingestion.Dockerfile`) exposes no port — it is a background worker with no HTTP listener.
 
 ### Running alongside other local projects
 
-Every host port above is parameterized (`${VAR:-default}`), so only the host-side
+The local host ports above are this project's allocation: slot 0 of a shared scheme (Vite `5173`,
+preview `4173`, Postgres `5432`, test/e2e Postgres `5433`/`5434` reserved, pgAdmin `5050`, API
+container `8080`), plus the fixed ports `5000`, `8185` and `8186`. Any new local port (a stub,
+inspector or extra test host) takes the lowest unused number in the private block `41000`–`41099`.
+On the maintainer's Windows machine the map of every local project's ports is `C:\dev\PORTS.md`.
+
+Every Docker host port is parameterized (`${VAR:-default}`), so only the host-side
 mapping ever moves — container ports, the Dockerfile, and the deployed Azure image
-are untouched. To shift ApexRacers off its defaults so a plain `docker compose up`
-never collides with another local stack, set `POSTGRES_PORT` / `API_PORT` /
-`PGADMIN_PORT` in `.env`.
+are untouched. To shift ApexRacers off its defaults when another local stack holds
+one of them, set `POSTGRES_PORT` / `API_PORT` / `PGADMIN_PORT` in `.env`.
 
 Request flow by mode (the frontend always talks to Vite on `5173`, which proxies `/api` onward):
 
