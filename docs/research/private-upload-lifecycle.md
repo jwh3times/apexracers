@@ -22,7 +22,8 @@ and their cascading `PrivateUploadedLaps` retain no raw bytes, names, YAML or cr
 The unique original User/Driver/car/track/recording/Sim Session identity and Lap Number preserve
 idempotence. A recording that spans several Sim Sessions is committed atomically as one source per
 Sim Session, keyed by its recorded `SessionNum` (null when the file recorded none), and that number
-cannot change once stored (#193).
+cannot change once stored (#193). Migration `20261204042324_AddPrivateUploadSimSessionNumber`
+adds that number to the unique identity (`NULLS NOT DISTINCT`) and refuses Down.
 The old `UploadedLaps` are not promoted into this store or guessed to have proof/consent.
 The later [migration/restore fence](driver-migration-restore.md) retains them physically as
 `QuarantinedUploadedLaps`, so an insecure old binary cannot read them on the upgraded schema.

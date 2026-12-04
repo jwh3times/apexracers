@@ -80,7 +80,10 @@ legacy denial and independent catalog reads must not be bypassed by resolving a 
   with no user choice pass `OfficialRaceLapsOnly`. Current history readers pass its canonical
   `Selection` into Data refresh. The retained `ScopeUploadedLaps`/`UploadedBestQuery` legacy helpers
   confer no current source authority; an empty selected-type list means unrestricted under the
-  canonical policy. Keep source eligibility in the authorized refresh module.
+  canonical policy. `FromRequest` refuses the retired `TimeTrial` and `LoneQualify` (an
+  `ArgumentException`, so a 400) while the version-1 mask keeps them; never remove or reuse those
+  members (docs/adr/0009-retired-upload-session-types-stay-in-policy-v1.md). Keep source
+  eligibility in the authorized refresh module.
 - Resolving a series' current season or one numbered week of it is never a hand-written
   `Where(... && s.Active).OrderByDescending(Year).ThenByDescending(Quarter)` — that ordering picks
   whichever season iRacing flagged active most recently, which during a changeover is the *incoming*

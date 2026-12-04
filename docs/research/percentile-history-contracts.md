@@ -25,7 +25,10 @@ currently supported types remains distinct from unrestricted.
 
 The policy's allowed type set is explicit. Adding an enum value alone does not change unrestricted
 history meaning: a reviewed policy-version change and invalidation/recomputation of affected
-readings are required. Unknown upstream session taxonomy is still outside this contract.
+readings are required. Version 1's reviewed set still holds the retired `TimeTrial` and
+`LoneQualify`, so stored keys keep their meaning, but a new selection naming either is refused
+([ADR 0009](../adr/0009-retired-upload-session-types-stay-in-policy-v1.md)). The `.ibt` parser
+writes only Practice, Qualifying, Race or Unknown, the last for a Sim Session Type it does not map.
 
 ## Owner identity and authority
 
