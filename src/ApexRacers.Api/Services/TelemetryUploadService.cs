@@ -39,9 +39,13 @@ public sealed class TelemetryUploadService(AppDbContext db, DriverAuthorization?
             if (owner is not null && session.DriverCustomerId != owner.CustomerId)
                 throw new InvalidOperationException("This telemetry cannot be attributed to this account.");
             var laps = session.Laps.Where(l => l.IsValid && double.IsFinite(l.LapTimeSeconds) && l.LapTimeSeconds > 0).ToList();
+            // One record per Sim Session, so no lap carries another Sim Session's type (#193).
             if (receipt is not null && laps.Count != 0)
-                await privateUploads!.CommitAsync(receipt, new(session.IracingCarId, session.IracingTrackId,
-                    session.SessionDate, session.SessionType, laps.Select(l => new PrivateLap(l.LapNumber, l.LapTimeSeconds)).ToArray()), ct);
+                await privateUploads!.CommitAsync(receipt, laps.GroupBy(l => l.SimSessionNumber)
+                    .Select(simSession => new PrivateUploadData(session.IracingCarId, session.IracingTrackId, session.SessionDate,
+                        simSession.First().SimSessionType,
+                        simSession.Select(l => new PrivateLap(l.LapNumber, l.LapTimeSeconds)).ToArray(), simSession.Key))
+                    .ToArray(), ct);
             // No recorder ID, name, recording YAML, raw file or untrusted catalog label leaves this seam.
             return new(receipt is not null && laps.Count != 0, session.Laps.Count, laps.Count,
                 laps.Count == 0 ? null : laps.Min(l => l.LapTimeSeconds));

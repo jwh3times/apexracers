@@ -15,6 +15,38 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.68] - 2026-12-04
+
+### Added
+
+- `AGENTS.md` says how the Microsoft Testing Platform runner combines test filters: repeating
+  `--filter-class` runs every class named, but adding `--filter-method` keeps only the tests that
+  match a class and the method pattern too, so a method outside the named classes ends
+  `Zero tests ran` (exit code 8) and needs a run of its own. No product behavior changes.
+
+## [16.0.67] - 2026-12-04
+
+### Changed
+
+- The uploaded-lap filter on percentile calculations offers Practice, Qualifying and Race only.
+  `TimeTrial` and `LoneQualify` are retired in place, as `docs/adr/0009-retired-upload-session-types-stay-in-policy-v1.md`
+  decided: a request that names either is refused with `400`, while their stored numbers and
+  existing percentile selection keys stay valid, and the selection policy stays at version 1.
+
+### Fixed
+
+- An uploaded `.ibt` lap is now typed by the Sim Session it was driven in, not by the event (#193).
+  The type comes from the session the recording's `SessionNum` channel names in its session info:
+  practice and lone practice are Practice, open and lone qualifying are Qualifying, a race is
+  Race, and anything else, or a recording with no session data, is Unknown. A qualifying run
+  driven at a race event no longer counts as a Race lap, and the event's `EventType` is no longer
+  read or stored.
+- A recording that spans several Sim Sessions, such as practice, qualifying and the race of one
+  event, is stored as one private upload per Sim Session in a single step, so each set of laps
+  carries its own type. Uploading the same recording again stores nothing new. A new
+  `SimSessionNumber` column on private uploads is part of each upload's identity and cannot change
+  once stored; the migration that adds it is forward-only.
+
 ## [16.0.66] - 2026-12-03
 
 ### Changed
@@ -2668,7 +2700,9 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.66...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.68...HEAD
+[16.0.68]: https://github.com/jwh3times/apexracers/compare/v16.0.67...v16.0.68
+[16.0.67]: https://github.com/jwh3times/apexracers/compare/v16.0.66...v16.0.67
 [16.0.66]: https://github.com/jwh3times/apexracers/compare/v16.0.65...v16.0.66
 [16.0.65]: https://github.com/jwh3times/apexracers/compare/v16.0.64...v16.0.65
 [16.0.64]: https://github.com/jwh3times/apexracers/compare/v16.0.63...v16.0.64

@@ -927,6 +927,9 @@ namespace ApexRacers.Data.Migrations
                     b.Property<byte>("SessionType")
                         .HasColumnType("smallint");
 
+                    b.Property<int?>("SimSessionNumber")
+                        .HasColumnType("integer");
+
                     b.Property<int>("TrackId")
                         .HasColumnType("integer");
 
@@ -941,8 +944,10 @@ namespace ApexRacers.Data.Migrations
 
                     b.HasIndex("TrackId");
 
-                    b.HasIndex("Provenance", "UserId", "CustomerId", "CarId", "TrackId", "RecordedAt")
+                    b.HasIndex("Provenance", "UserId", "CustomerId", "CarId", "TrackId", "RecordedAt", "SimSessionNumber")
                         .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Provenance", "UserId", "CustomerId", "CarId", "TrackId", "RecordedAt", "SimSessionNumber"), false);
 
                     b.ToTable("PrivateUploadSessions", "iracing");
                 });

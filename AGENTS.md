@@ -343,10 +343,13 @@ dotnet ef database update      --project src/ApexRacers.Data --startup-project s
 **Test filters go to the Microsoft Testing Platform, not VSTest.** `global.json` selects the MTP
 runner, so `dotnet test` forwards every option it doesn't own straight through to the test
 executable. Use `--project` when selecting a project explicitly; the 10.0.1xx SDK rejects a positional
-project path in this mode. Two other consequences bite in practice:
+project path in this mode. Three other consequences bite in practice:
 
 - `--filter-class` takes a **fully qualified** type name — `ApexRacers.Tests.Models.FieldPercentileTests`,
   not `FieldPercentileTests`. A bare name matches nothing and reports `Zero tests ran` (exit code 8).
+- **A repeated filter ORs; different filters AND.** Two `--filter-class` options run both classes, but
+  adding `--filter-method` keeps only the tests that match a class _and_ the method pattern. A
+  method outside the named classes therefore ends `Zero tests ran` (exit code 8); run it separately.
 - **Don't add `--nologo`.** MTP has no such option, so it is forwarded, the runner rejects it and
   prints its help, and the run ends `Zero tests ran` / `error: 1` / exit code 5 — which reads as a
   broken filter rather than a bad flag. `--configuration`, `--no-build`, and `--verbosity` are

@@ -13,6 +13,9 @@ public sealed record PercentileSelection
     private const int ReviewedMask = (1 << (int)LapSessionType.Unknown) | (1 << (int)LapSessionType.Practice)
         | (1 << (int)LapSessionType.Qualifying) | (1 << (int)LapSessionType.TimeTrial)
         | (1 << (int)LapSessionType.Race) | (1 << (int)LapSessionType.LoneQualify);
+    // ADR 0009: retired in place. They stay in the reviewed mask, so stored keys keep their meaning,
+    // but no writer produces them and a new request naming one is refused.
+    private const int RetiredMask = (1 << (int)LapSessionType.TimeTrial) | (1 << (int)LapSessionType.LoneQualify);
 
     private PercentileSelection(PercentileUploadSelection uploads, int mask)
     { PolicyVersion = CurrentPolicyVersion; Uploads = uploads; TypeMask = mask; }
@@ -29,7 +32,8 @@ public sealed record PercentileSelection
         var mask = 1 << (int)LapSessionType.Unknown;
         foreach (var type in types)
         {
-            if ((int)type > (int)LapSessionType.LoneQualify || (ReviewedMask & (1 << (int)type)) == 0)
+            if ((int)type > (int)LapSessionType.LoneQualify || (ReviewedMask & (1 << (int)type)) == 0
+                || (RetiredMask & (1 << (int)type)) != 0)
                 throw new ArgumentException("The upload session type is not supported by this selection policy.", nameof(types));
             mask |= 1 << (int)type;
         }

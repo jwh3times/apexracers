@@ -9,7 +9,10 @@ public sealed class PrivateUploadConfiguration : IEntityTypeConfiguration<Privat
     public void Configure(EntityTypeBuilder<PrivateUploadSession> b)
     {
         b.HasKey(s => s.Id);
-        b.HasIndex(s => new { s.Provenance, s.UserId, s.CustomerId, s.CarId, s.TrackId, s.RecordedAt }).IsUnique();
+        // One record per Sim Session of one recording (#193). A file with no SessionNum channel has a
+        // null number, and NULLS NOT DISTINCT keeps re-uploading it idempotent.
+        b.HasIndex(s => new { s.Provenance, s.UserId, s.CustomerId, s.CarId, s.TrackId, s.RecordedAt, s.SimSessionNumber })
+            .IsUnique().AreNullsDistinct(false);
         b.HasIndex(s => s.EvidenceCopyId);
         b.HasOne<EvidenceCopyMarker>().WithMany().HasForeignKey(s => s.EvidenceCopyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Car>().WithMany().HasForeignKey(s => s.CarId).OnDelete(DeleteBehavior.Restrict);
