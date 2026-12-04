@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.70] - 2026-12-04
+
+### Changed
+
+- chore(deps-dev): Bump `oxlint` from `1.95.0` to `1.96.0` in `/web` in the npm-minor-patch group (#621)
+
 ## [16.0.69] - 2026-12-04
 
 ### Changed
@@ -2706,7 +2712,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.69...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.70...HEAD
+[16.0.70]: https://github.com/jwh3times/apexracers/compare/v16.0.69...v16.0.70
 [16.0.69]: https://github.com/jwh3times/apexracers/compare/v16.0.68...v16.0.69
 [16.0.68]: https://github.com/jwh3times/apexracers/compare/v16.0.67...v16.0.68
 [16.0.67]: https://github.com/jwh3times/apexracers/compare/v16.0.66...v16.0.67
