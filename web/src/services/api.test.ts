@@ -593,11 +593,11 @@ describe('api', () => {
 
       await api.getMyAnalytics(undefined, {
         includeUploadedLaps: true,
-        uploadedLapTypes: ['TimeTrial'],
+        uploadedLapTypes: ['Qualifying'],
       });
 
       expect(fetch).toHaveBeenCalledWith(
-        '/api/users/me/analytics?includeUploadedLaps=true&uploadedLapTypes=TimeTrial',
+        '/api/users/me/analytics?includeUploadedLaps=true&uploadedLapTypes=Qualifying',
         expect.objectContaining({})
       );
     });

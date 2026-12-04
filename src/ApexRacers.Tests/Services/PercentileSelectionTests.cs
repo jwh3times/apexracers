@@ -22,11 +22,28 @@ public sealed class PercentileSelectionTests
         var unrestricted = PercentileSelection.FromRequest(true, null);
         Assert.Equal(unrestricted, PercentileSelection.FromRequest(true, []));
         var explicitAll = PercentileSelection.FromRequest(true, [LapSessionType.Unknown, LapSessionType.Practice,
-            LapSessionType.Qualifying, LapSessionType.TimeTrial, LapSessionType.Race, LapSessionType.LoneQualify]);
+            LapSessionType.Qualifying, LapSessionType.Race]);
         Assert.NotEqual(unrestricted, explicitAll);
         Assert.NotEqual(unrestricted.Key, explicitAll.Key);
         Assert.Equal("v1:1:63", unrestricted.Key);
-        Assert.Equal("v1:2:63", explicitAll.Key);
+        Assert.Equal("v1:2:23", explicitAll.Key);
+    }
+
+    // ADR 0009: retired in place. Requests naming them are refused; version 1's reviewed mask, and so
+    // every stored key, is unchanged.
+    [Theory]
+    [InlineData(LapSessionType.TimeTrial)]
+    [InlineData(LapSessionType.LoneQualify)]
+    public void RetiredUploadTypesAreRefusedWithoutChangingStoredKeys(LapSessionType retired)
+    {
+        Assert.Throws<ArgumentException>(() => PercentileSelection.FromRequest(true, [retired]));
+        Assert.Throws<ArgumentException>(() => PercentileSelection.FromRequest(true, [LapSessionType.Race, retired]));
+        var unrestricted = PercentileSelection.FromRequest(true, null);
+        Assert.Equal("v1:1:63", unrestricted.Key);
+        Assert.Equal(1, PercentileSelection.CurrentPolicyVersion);
+        Assert.True(unrestricted.Includes(retired));
+        Assert.Equal(unrestricted, PercentileSelection.FromStorage(1, "v1:1:63"));
+        Assert.True(PercentileSelection.FromStorage(1, "v1:2:9").Includes(LapSessionType.TimeTrial));
     }
 
     [Fact]

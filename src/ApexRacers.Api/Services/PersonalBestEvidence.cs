@@ -27,6 +27,9 @@ public sealed class PersonalBestEvidence(
         if (!includeUploadedLaps)
             return OfficialRaceLapsOnly;
 
+        // Refuse an unsupported or retired type (ADR 0009) at the request boundary, as a 400, rather
+        // than only on the paths that later read the selection.
+        PercentileSelection.FromRequest(true, uploadedLapTypes);
         return new PersonalBestEvidence(true, uploadedLapTypes);
     }
 

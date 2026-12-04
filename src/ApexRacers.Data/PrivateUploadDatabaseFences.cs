@@ -21,6 +21,19 @@ internal static class PrivateUploadDatabaseFences
             FOR EACH ROW EXECUTE FUNCTION iracing.check_user_erasure();
         """;
 
+    /// <summary>The Sim Session number joined the upload's identity after <see cref="Sql"/> shipped (#193).
+    /// A separate trigger keeps that historical function untouched and refuses moving the number even in
+    /// the transaction the write fence admits.</summary>
+    internal const string SimSessionNumberImmutableSql = """
+        CREATE FUNCTION iracing.check_private_upload_sim_session() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+            IF NEW."SimSessionNumber" IS DISTINCT FROM OLD."SimSessionNumber"
+            THEN RAISE EXCEPTION 'Original upload association is immutable' USING ERRCODE = '23514'; END IF;
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER private_upload_sim_session BEFORE UPDATE ON iracing."PrivateUploadSessions"
+            FOR EACH ROW EXECUTE FUNCTION iracing.check_private_upload_sim_session();
+        """;
+
     internal const string Sql = """
         ALTER TABLE iracing."EvidenceCopyMarkers" DROP CONSTRAINT "CK_EvidenceCopy_Clock";
         ALTER TABLE iracing."EvidenceCopyMarkers" ADD CONSTRAINT "CK_EvidenceCopy_Clock"

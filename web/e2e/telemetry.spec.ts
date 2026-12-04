@@ -2,10 +2,10 @@ import { test, expect, type APIResponse, type Page, type Response } from '@playw
 import { readFile } from 'node:fs/promises';
 import { registerNewUser } from './helpers/users';
 
-// fixtures/demo-session.ibt is a minimal, syntactically valid .ibt binary generated
-// once from FakeIbtBuilder (src/ApexRacers.Tests/Helpers/FakeIbtBuilder.cs) — mirror
-// IbtParserTests.cs's happy-path usage (2 valid laps @ 90.5s) to regenerate it if the
-// parser's format expectations ever change.
+// fixtures/demo-session.ibt is a minimal, syntactically valid .ibt binary from FakeIbtBuilder
+// (src/ApexRacers.Tests/Helpers/FakeIbtBuilder.cs): 2 valid laps @ 90.5s in one Practice Sim
+// Session. E2eIbtFixtureTests keeps it byte-for-byte equal to the builder; run that class with
+// APEXRACERS_WRITE_IBT_FIXTURE=1 to regenerate it after a deliberate builder change.
 // Its Car 9911 and Track 9951 match CiCatalogSeeder's synthetic catalog (--ci).
 // A valid recording is not ownership proof or Personal Analytics Consent. Until
 // telemetry joins protected dispatch, its authorization fence precedes parsing.

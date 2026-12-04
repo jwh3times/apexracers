@@ -43,6 +43,63 @@ public sealed class PrivateUploadLifecycleTests(PostgreSqlFixture postgres)
             p => p.Name.Contains("Name") || p.Name.Contains("Payload") || p.Name.Contains("Raw"));
     }
 
+    [Fact]
+    public async Task FileSpanningTwoSimSessionsPersistsOneRecordPerSimSessionIdempotently()
+    {
+        await using var f = await CreateAsync();
+        await f.GrantAsync();
+        // Laps 1–2 complete in Sim Session 0 (Practice), laps 3–4 in Sim Session 1 (Lone Qualify).
+        Stream Upload() => FakeIbtBuilder.Build(laps: 4, lapTime: 90, customerId: f.Scope.CustomerId,
+            sessionDate: f.Clock.Now.ToUnixTimeSeconds(), eventType: "Race",
+            simSessions: [(0, "Practice"), (1, "Lone Qualify"), (2, "Race")], sessionNums: [0, 0, 0, 1, 1]);
+
+        var outcome = await f.Service.ProcessSyntheticAsync(Upload(), f.Scope, Ct);
+        await f.Service.ProcessSyntheticAsync(Upload(), f.Scope, Ct);
+
+        Assert.True(outcome.Persisted);
+        Assert.Equal(4, outcome.ValidLaps);
+        var stored = await f.Db.PrivateUploadSessions.AsNoTracking().Include(s => s.Laps)
+            .OrderBy(s => s.SimSessionNumber).ToListAsync(Ct);
+        Assert.Equal(
+            [(0, LapSessionType.Practice, "1,2"), (1, LapSessionType.Qualifying, "3,4")],
+            stored.Select(s => (s.SimSessionNumber!.Value, s.SessionType,
+                string.Join(',', s.Laps.Select(l => l.LapNumber).Order()))).ToArray());
+        Assert.Equal(2, stored.Select(s => s.EvidenceCopyId).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task RecordingWithOneStoredAndOneNewSimSessionKeepsTheStoredOneAndAddsTheOther()
+    {
+        await using var f = await CreateAsync();
+        var owner = await f.GrantAsync();
+        var recordedAt = f.Clock.Now;
+        PrivateUploadData Practice(double seconds) => new(99, 42, recordedAt, LapSessionType.Practice, [new(1, seconds)], 0);
+        var stored = await f.Uploads.CommitAsync(await f.Uploads.CaptureAsync(owner, Ct), Practice(90), Ct);
+
+        var markers = await f.Uploads.CommitAsync(await f.Uploads.CaptureAsync(owner, Ct),
+            [Practice(85), new(99, 42, recordedAt, LapSessionType.Qualifying, [new(2, 88)], 1)], Ct);
+
+        Assert.Equal(stored, markers[0]);
+        Assert.NotEqual(stored, markers[1]);
+        var sessions = await f.Db.PrivateUploadSessions.AsNoTracking().Include(s => s.Laps).OrderBy(s => s.SimSessionNumber).ToListAsync(Ct);
+        Assert.Equal([(0, 90.0), (1, 88.0)], sessions.Select(s => (s.SimSessionNumber!.Value, Assert.Single(s.Laps).LapTimeSeconds)).ToArray());
+        Assert.Equal(88, Assert.Single(await f.Uploads.ReadBestsAsync(owner, Ct)).BestLapSeconds);
+    }
+
+    [Fact]
+    public async Task OneRecordingCannotNameTheSameSimSessionTwice()
+    {
+        await using var f = await CreateAsync();
+        var owner = await f.GrantAsync();
+        var data = f.Data(90, 0) with { SimSessionNumber = 1 };
+        var receipt = await f.Uploads.CaptureAsync(owner, Ct);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            f.Uploads.CommitAsync(receipt, [data, data with { Laps = [new(2, 91)] }], Ct));
+
+        Assert.Empty(await f.Db.PrivateUploadSessions.ToListAsync(Ct));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(999999)]
@@ -225,6 +282,95 @@ public sealed class PrivateUploadLifecycleTests(PostgreSqlFixture postgres)
         await Assert.ThrowsAsync<PostgresException>(() => raw.Database.ExecuteSqlInterpolatedAsync(
             $"UPDATE iracing.\"PrivateUploadedLaps\" SET \"LapTimeSeconds\" = 70 WHERE \"SessionId\" = {copy.Id}", Ct));
         Assert.Equal(90, Assert.Single(await f.Uploads.ReadBestsAsync((await f.Authority.ResolveAsync(f.Scope, DriverConsentScope.Personal, Ct))!, Ct)).BestLapSeconds);
+    }
+
+    // The Sim Session number is part of a stored upload's identity (#193), so even the transaction that
+    // wrote the row (the only one the write fence admits, and the one dormant recovery uses) cannot move it.
+    [Fact]
+    public async Task PostgreSqlRejectsChangingAStoredSimSessionNumber()
+    {
+        await using var f = await CreateAsync();
+        var owner = await f.GrantAsync();
+        var receipt = await f.Uploads.CaptureAsync(owner, Ct);
+        await using var raw = f.Restart();
+        await using var transaction = await raw.Database.BeginTransactionAsync(Ct);
+        var marker = new EvidenceCopyMarker
+        {
+            Id = Guid.NewGuid(),
+            PurposeId = receipt.PurposeId,
+            Kind = EvidenceCopyKind.PrivateUpload,
+            Provenance = DataProvenance.Demo,
+            Generation = receipt.Generation,
+            Version = 1,
+            OriginalAcquiredAt = receipt.OriginalAcquiredAt,
+            KeyHash = new string('A', 64)
+        };
+        var session = new PrivateUploadSession
+        {
+            Id = Guid.NewGuid(),
+            UserId = f.Scope.UserId,
+            CustomerId = f.Scope.CustomerId,
+            Provenance = DataProvenance.Demo,
+            EvidenceCopyId = marker.Id,
+            CarId = 99,
+            TrackId = 42,
+            RecordedAt = f.Clock.Now,
+            SessionType = LapSessionType.Practice,
+            SimSessionNumber = 0
+        };
+        raw.EvidenceCopyMarkers.Add(marker);
+        raw.PrivateUploadSessions.Add(session);
+        await raw.SaveChangesAsync(Ct);
+
+        var rejected = await Assert.ThrowsAsync<PostgresException>(() => raw.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE iracing.\"PrivateUploadSessions\" SET \"SimSessionNumber\" = 1 WHERE \"Id\" = {session.Id}", Ct));
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, rejected.SqlState);
+        Assert.Equal("Original upload association is immutable", rejected.MessageText);
+    }
+
+    // A recording with no SessionNum channel has a null number; the index treats nulls as equal, so a
+    // second writer racing past the store's lookup still cannot store the recording twice.
+    [Fact]
+    public async Task PostgreSqlRejectsASecondRowForARecordingWithNoSimSessionNumber()
+    {
+        await using var f = await CreateAsync();
+        var owner = await f.GrantAsync();
+        var receipt = await f.Uploads.CaptureAsync(owner, Ct);
+        await using var raw = f.Restart();
+        await using var transaction = await raw.Database.BeginTransactionAsync(Ct);
+        foreach (var key in new[] { 'A', 'B' })
+        {
+            var marker = new EvidenceCopyMarker
+            {
+                Id = Guid.NewGuid(),
+                PurposeId = receipt.PurposeId,
+                Kind = EvidenceCopyKind.PrivateUpload,
+                Provenance = DataProvenance.Demo,
+                Generation = receipt.Generation,
+                Version = 1,
+                OriginalAcquiredAt = receipt.OriginalAcquiredAt,
+                KeyHash = new string(key, 64)
+            };
+            raw.EvidenceCopyMarkers.Add(marker);
+            raw.PrivateUploadSessions.Add(new PrivateUploadSession
+            {
+                Id = Guid.NewGuid(),
+                UserId = f.Scope.UserId,
+                CustomerId = f.Scope.CustomerId,
+                Provenance = DataProvenance.Demo,
+                EvidenceCopyId = marker.Id,
+                CarId = 99,
+                TrackId = 42,
+                RecordedAt = f.Clock.Now,
+                SessionType = LapSessionType.Unknown,
+                SimSessionNumber = null
+            });
+        }
+
+        var rejected = await Assert.ThrowsAsync<DbUpdateException>(() => raw.SaveChangesAsync(Ct));
+
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(rejected.InnerException).SqlState);
     }
 
     private async Task<Fixture> CreateAsync()

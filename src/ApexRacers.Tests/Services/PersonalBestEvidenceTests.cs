@@ -38,6 +38,17 @@ public class PersonalBestEvidenceTests
         Assert.Equal([race, unknown], eligible);
     }
 
+    // The controllers build evidence from the query string; refusing here makes every route answer 400
+    // through ExceptionHandlingMiddleware, whether or not its service reads the selection (ADR 0009).
+    [Theory]
+    [InlineData(LapSessionType.TimeTrial)]
+    [InlineData(LapSessionType.LoneQualify)]
+    public void FromRequest_RetiredUploadedType_IsRefused(LapSessionType retired)
+    {
+        Assert.Throws<ArgumentException>(() => PersonalBestEvidence.FromRequest(true, [retired]));
+        Assert.Same(PersonalBestEvidence.OfficialRaceLapsOnly, PersonalBestEvidence.FromRequest(false, [retired]));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

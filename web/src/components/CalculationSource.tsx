@@ -1,11 +1,11 @@
 import type { LapSessionType } from '../services/api';
 import type { PaceMode, PaceSourceValue } from '../context/PaceSourceContext';
 
+// The Sim Session Types an Uploaded Lap can carry, in the order a Subsession runs them (#193).
 const UPLOAD_SESSIONS: { id: LapSessionType; label: string }[] = [
-  { id: 'Race', label: 'Race' },
-  { id: 'TimeTrial', label: 'Time Trial' },
-  { id: 'Qualifying', label: 'Qualifying' },
   { id: 'Practice', label: 'Practice' },
+  { id: 'Qualifying', label: 'Qualifying' },
+  { id: 'Race', label: 'Race' },
 ];
 
 const IcoTrophy = () => (

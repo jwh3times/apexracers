@@ -68,6 +68,14 @@ describe('CalculationSource', () => {
     expect(onChange).toHaveBeenCalledWith({ mode: 'blend', sessions: [] });
   });
 
+  // Uploaded Laps carry a Sim Session Type; Time Trial is an Event Type and is retired (#193, ADR 0009).
+  it('offers only the Sim Session Types Practice, Qualifying and Race', () => {
+    renderWith({ mode: 'blend', sessions: [] });
+    const pills = screen.getAllByRole('button').filter(b => b.hasAttribute('aria-pressed'));
+    expect(pills.map(b => b.textContent)).toEqual(['Practice', 'Qualifying', 'Race']);
+    expect(screen.queryByRole('button', { name: 'Time Trial' })).not.toBeInTheDocument();
+  });
+
   it('session pill is aria-pressed when active', () => {
     renderWith({ mode: 'blend', sessions: ['Race'] });
     expect(screen.getByRole('button', { name: 'Race' })).toHaveAttribute('aria-pressed', 'true');
