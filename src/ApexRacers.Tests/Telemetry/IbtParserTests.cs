@@ -74,7 +74,7 @@ public class IbtParserTests
 
     [Theory]
     [InlineData(36, int.MaxValue)]
-    [InlineData(36, 9)]
+    [InlineData(36, 13)]
     [InlineData(36, -1)]
     [InlineData(52, int.MaxValue)]
     [InlineData(52, -1)]
@@ -82,7 +82,8 @@ public class IbtParserTests
     {
         using var valid = FakeIbtBuilder.Build(laps: 0);
         var bytes = valid.ToArray();
-        // The valid file has exactly one eight-byte record. int.MaxValue also exercises
+        // The valid file has exactly one twelve-byte record (LapCompleted, LapLastLapTime,
+        // SessionNum), so 13 is one byte past the payload. int.MaxValue also exercises
         // arithmetic that would overflow if buffer offset + length were added as int32.
         BitConverter.GetBytes(value).CopyTo(bytes, headerOffset);
         using var stream = new HeaderOnlyStream(bytes);
@@ -244,29 +245,167 @@ public class IbtParserTests
         Assert.Equal([1, 2, 3], session.Laps.Select(l => l.LapNumber).ToArray());
     }
 
-    [Theory]
-    [InlineData(LapSessionType.Race,        "Race")]
-    [InlineData(LapSessionType.Practice,    "Practice")]
-    [InlineData(LapSessionType.Qualifying,  "Qualify")]
-    [InlineData(LapSessionType.TimeTrial,   "Time Trial")]
-    [InlineData(LapSessionType.LoneQualify, "Lone Qualify")]
-    public void Parse_EventType_IsDecodedFromYaml(LapSessionType expected, string _)
+    // The three Sim Sessions of an official race, as real captures list them (#193).
+    private static readonly (int Number, string Type)[] RaceSimSessions =
+        [(0, "Practice"), (1, "Lone Qualify"), (2, "Race")];
+
+    [Fact]
+    public void Parse_QualifyingDrivenInARace_IsQualifyingNotRace()
     {
-        using var stream = FakeIbtBuilder.Build(eventType: expected);
+        using var stream = FakeIbtBuilder.Build(laps: 2, eventType: "Race",
+            simSessions: RaceSimSessions, sessionNums: [1, 1, 1]);
 
         var session = IbtParser.Parse(stream);
 
-        Assert.Equal(expected, session.SessionType);
+        Assert.Equal(2, session.Laps.Count);
+        Assert.All(session.Laps, lap =>
+        {
+            Assert.Equal(LapSessionType.Qualifying, lap.SimSessionType);
+            Assert.Equal(1, lap.SimSessionNumber);
+        });
+    }
+
+    // Each row is an EventType / SessionType pair observed in real captures (#193).
+    [Theory]
+    [InlineData("Practice",    "Practice",      LapSessionType.Practice)]
+    [InlineData("Qualify",     "Open Qualify",  LapSessionType.Qualifying)]
+    [InlineData("Time Trial",  "Lone Practice", LapSessionType.Practice)]
+    [InlineData("Time Attack", "Lone Qualify",  LapSessionType.Qualifying)]
+    [InlineData("Race",        "Race",          LapSessionType.Race)]
+    public void Parse_ObservedSimSessionType_IsClassified(string eventType, string simSessionType, LapSessionType expected)
+    {
+        using var stream = FakeIbtBuilder.Build(eventType: eventType, simSessions: [(0, simSessionType)]);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal(2, session.Laps.Count);
+        Assert.All(session.Laps, lap => Assert.Equal(expected, lap.SimSessionType));
     }
 
     [Fact]
-    public void Parse_MissingEventType_DefaultsToUnknown()
+    public void Parse_UnrecognisedSimSessionType_IsUnknown()
     {
-        using var stream = FakeIbtBuilder.Build(eventType: LapSessionType.Unknown);
+        using var stream = FakeIbtBuilder.Build(eventType: "Race", simSessions: [(0, "Warmup")]);
 
         var session = IbtParser.Parse(stream);
 
-        Assert.Equal(LapSessionType.Unknown, session.SessionType);
+        Assert.Equal(2, session.Laps.Count);
+        Assert.All(session.Laps, lap => Assert.Equal(LapSessionType.Unknown, lap.SimSessionType));
+    }
+
+    [Fact]
+    public void Parse_EntryKeysAfterANestedList_StillBelongToTheEntry()
+    {
+        // A nested list item is not a new Sessions entry, whatever order the entry's keys come in.
+        const string sessionInfo = """
+            SessionInfo:
+             Sessions:
+             - SessionNum: 0
+               ResultsPositions:
+               - Position: 1
+                 CarIdx: 0
+               SessionType: Race
+            """;
+        using var stream = FakeIbtBuilder.Build(eventType: "Race", sessionInfoYaml: sessionInfo);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal(2, session.Laps.Count);
+        Assert.All(session.Laps, lap => Assert.Equal(LapSessionType.Race, lap.SimSessionType));
+    }
+
+    [Fact]
+    public void Parse_KeysInsideANestedList_DoNotOverrideTheEntry()
+    {
+        const string sessionInfo = """
+            SessionInfo:
+             Sessions:
+             - SessionNum: 0
+               SessionType: Race
+               ResultsPositions:
+               - Position: 1
+                 SessionNum: 1
+                 SessionType: Practice
+            """;
+        using var stream = FakeIbtBuilder.Build(eventType: "Race", sessionInfoYaml: sessionInfo);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal(2, session.Laps.Count);
+        Assert.All(session.Laps, lap => Assert.Equal(LapSessionType.Race, lap.SimSessionType));
+    }
+
+    [Fact]
+    public void Parse_NoSessionInfo_IsUnknownAndEventTypeIsNotConsulted()
+    {
+        using var stream = FakeIbtBuilder.Build(eventType: "Race", includesSessionInfo: false);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal(2, session.Laps.Count);
+        Assert.All(session.Laps, lap =>
+        {
+            Assert.Equal(LapSessionType.Unknown, lap.SimSessionType);
+            Assert.Equal(0, lap.SimSessionNumber);
+        });
+    }
+
+    [Fact]
+    public void Parse_NoSessionNumChannel_IsUnknownWithNoSimSessionNumber()
+    {
+        using var stream = FakeIbtBuilder.Build(eventType: "Race", simSessions: RaceSimSessions, includesSessionNum: false);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal(2, session.Laps.Count);
+        Assert.All(session.Laps, lap =>
+        {
+            Assert.Equal(LapSessionType.Unknown, lap.SimSessionType);
+            Assert.Null(lap.SimSessionNumber);
+        });
+    }
+
+    [Fact]
+    public void Parse_SessionNumWithNoMatchingEntry_IsUnknown()
+    {
+        using var stream = FakeIbtBuilder.Build(eventType: "Race", simSessions: RaceSimSessions, sessionNums: [3, 3, 3]);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal(2, session.Laps.Count);
+        Assert.All(session.Laps, lap =>
+        {
+            Assert.Equal(LapSessionType.Unknown, lap.SimSessionType);
+            Assert.Equal(3, lap.SimSessionNumber);
+        });
+    }
+
+    [Fact]
+    public void Parse_FileSpanningTwoSimSessions_TypesEachLapByItsOwnSimSession()
+    {
+        // Record 0 sets the baseline; laps 1–2 complete in Sim Session 0, laps 3–4 in Sim Session 1.
+        using var stream = FakeIbtBuilder.Build(laps: 4, eventType: "Race",
+            simSessions: RaceSimSessions, sessionNums: [0, 0, 0, 1, 1]);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal(
+            [(1, 0, LapSessionType.Practice), (2, 0, LapSessionType.Practice),
+             (3, 1, LapSessionType.Qualifying), (4, 1, LapSessionType.Qualifying)],
+            session.Laps.Select(l => (l.LapNumber, l.SimSessionNumber!.Value, l.SimSessionType)).ToArray());
+    }
+
+    [Fact]
+    public void Parse_SimSession_IsFoundBySessionNumNotListPosition()
+    {
+        using var stream = FakeIbtBuilder.Build(eventType: "Race", simSessions: [(2, "Race"), (0, "Practice")], sessionNums: [0, 0, 0]);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal(2, session.Laps.Count);
+        Assert.All(session.Laps, lap => Assert.Equal(LapSessionType.Practice, lap.SimSessionType));
+        Assert.Equal(99, session.IracingCarId);
+        Assert.Equal(12345, session.DriverCustomerId);
     }
 
     [Fact]

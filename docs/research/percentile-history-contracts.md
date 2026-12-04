@@ -45,8 +45,8 @@ gates remain in place.
 ## Contribution and result contracts
 
 History results carry a classified selection, owner identity and Personal Best context together.
-An Uploaded Lap also carries its winning session type and must satisfy that selection; a Race Lap
-cannot carry an uploaded session type. Explicit empty source sets can describe missing evidence,
+An Uploaded Lap also carries its winning Sim Session Type and must satisfy that selection; a Race Lap
+cannot carry an `UploadedSessionType`. Explicit empty source sets can describe missing evidence,
 but a positive Personal Best requires source dependencies. Source ordering does not change identity.
 Preparation generation is positive and its version may be zero; source versions and reading revisions remain positive.
 For a given Car, Series and selection, each distinct Week contributes at most once. Eligible Weeks

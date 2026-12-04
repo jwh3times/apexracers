@@ -191,8 +191,12 @@ export interface CarRecommendation {
   bestLapEvidence: LapEvidence | null;
 }
 
-export type LapSessionType =
-  'Unknown' | 'Practice' | 'Qualifying' | 'TimeTrial' | 'Race' | 'LoneQualify';
+/**
+ * The Sim Session Type an Uploaded Lap was driven in. The server's retired `TimeTrial` and
+ * `LoneQualify` are never produced and are refused in `uploadedLapTypes` (ADR 0009), so the
+ * client does not offer them.
+ */
+export type LapSessionType = 'Unknown' | 'Practice' | 'Qualifying' | 'Race';
 
 export interface PersonalBestEvidenceOptions {
   includeUploadedLaps?: boolean;

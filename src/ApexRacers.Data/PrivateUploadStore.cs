@@ -36,7 +36,14 @@ public sealed class PrivateUploadStore(AppDbContext db, TimeProvider clock, IDri
         return new(owner, purpose.Id, purpose.Generation, purpose.EvidenceVersion, Now);
     }
 
-    public async Task<Guid> CommitAsync(PrivateUploadReceipt receipt, PrivateUploadData data, CancellationToken ct = default)
+    public async Task<Guid> CommitAsync(PrivateUploadReceipt receipt, PrivateUploadData data, CancellationToken ct = default) =>
+        (await CommitAsync(receipt, [data], ct))[0];
+
+    /// <summary>Commits every Sim Session of one recording as its own source, atomically, under one
+    /// receipt (#193). Returns each source's copy marker in order; a Sim Session already stored
+    /// returns its existing marker.</summary>
+    public async Task<IReadOnlyList<Guid>> CommitAsync(PrivateUploadReceipt receipt, IReadOnlyList<PrivateUploadData> uploads,
+        CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
@@ -49,65 +56,87 @@ public sealed class PrivateUploadStore(AppDbContext db, TimeProvider clock, IDri
                 || purpose.Generation != receipt.Generation || purpose.EvidenceVersion != receipt.PurposeVersion
                 || purpose.OriginalEndedAt is not null || receipt.OriginalAcquiredAt < purpose.CreatedAt || receipt.OriginalAcquiredAt > Now)
                 throw new EvidenceCopyUnavailableException();
-            if (!Enum.IsDefined(data.SessionType) || data.Laps.Count == 0
-                || data.Laps.Any(l => l.LapNumber <= 0 || !double.IsFinite(l.LapTimeSeconds) || l.LapTimeSeconds <= 0)
-                || data.Laps.Select(l => l.LapNumber).Distinct().Count() != data.Laps.Count)
+            if (uploads.Count == 0 || uploads.Any(data => !Enum.IsDefined(data.SessionType) || data.Laps.Count == 0
+                    || data.Laps.Any(l => l.LapNumber <= 0 || !double.IsFinite(l.LapTimeSeconds) || l.LapTimeSeconds <= 0)
+                    || data.Laps.Select(l => l.LapNumber).Distinct().Count() != data.Laps.Count)
+                || uploads.Select(d => (d.CarId, d.TrackId, d.RecordedAt, d.SimSessionNumber)).Distinct().Count() != uploads.Count)
                 throw new ArgumentException("A valid timed upload is required.");
-            if (!await db.Cars.AnyAsync(c => c.Id == data.CarId, ct) || !await db.Tracks.AnyAsync(t => t.Id == data.TrackId, ct))
-                throw new InvalidOperationException("This telemetry's car or track is not in the catalog yet.");
+            foreach (var (carId, trackId) in uploads.Select(d => (d.CarId, d.TrackId)).Distinct())
+                if (!await db.Cars.AnyAsync(c => c.Id == carId, ct) || !await db.Tracks.AnyAsync(t => t.Id == trackId, ct))
+                    throw new InvalidOperationException("This telemetry's car or track is not in the catalog yet.");
             var scope = receipt.Owner.Scope;
-            var existing = await db.PrivateUploadSessions.AsNoTracking().SingleOrDefaultAsync(s => s.Provenance == scope.Provenance
-                && s.UserId == scope.UserId && s.CustomerId == scope.CustomerId && s.CarId == data.CarId
-                && s.TrackId == data.TrackId && s.RecordedAt == data.RecordedAt, ct);
-            if (existing is not null)
+            var carIds = uploads.Select(d => d.CarId).Distinct().ToArray();
+            var trackIds = uploads.Select(d => d.TrackId).Distinct().ToArray();
+            var recordedAts = uploads.Select(d => d.RecordedAt).Distinct().ToArray();
+            var candidates = await db.PrivateUploadSessions.AsNoTracking().Where(s => s.Provenance == scope.Provenance
+                && s.UserId == scope.UserId && s.CustomerId == scope.CustomerId && carIds.Contains(s.CarId)
+                && trackIds.Contains(s.TrackId) && recordedAts.Contains(s.RecordedAt)).ToListAsync(ct);
+            var markers = new List<Guid>(uploads.Count);
+            var added = new List<PrivateUploadData>();
+            foreach (var data in uploads)
             {
-                if (!await AvailableSessions(receipt.Owner).AnyAsync(s => s.Id == existing.Id, ct)) throw new EvidenceCopyUnavailableException();
-                return existing.EvidenceCopyId;
-            }
-            var marker = new EvidenceCopyMarker
-            {
-                Id = Guid.NewGuid(),
-                PurposeId = purpose.Id,
-                Generation = purpose.Generation,
-                Kind = EvidenceCopyKind.PrivateUpload,
-                Provenance = scope.Provenance,
-                Version = 1,
-                KeyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-                    $"private-upload:{scope.UserId}:{scope.CustomerId}:{data.CarId}:{data.TrackId}:{data.RecordedAt.UtcTicks}"))),
-                OriginalAcquiredAt = receipt.OriginalAcquiredAt
-            };
-            db.EvidenceCopyMarkers.Add(marker);
-            db.PrivateUploadSessions.Add(new PrivateUploadSession
-            {
-                Id = Guid.NewGuid(),
-                UserId = scope.UserId,
-                CustomerId = scope.CustomerId,
-                Provenance = scope.Provenance,
-                EvidenceCopyId = marker.Id,
-                CarId = data.CarId,
-                TrackId = data.TrackId,
-                RecordedAt = data.RecordedAt,
-                SessionType = data.SessionType,
-                Laps = data.Laps.Select(l => new PrivateUploadedLap
+                var existing = candidates.SingleOrDefault(s => s.CarId == data.CarId && s.TrackId == data.TrackId
+                    && s.RecordedAt == data.RecordedAt && s.SimSessionNumber == data.SimSessionNumber);
+                if (existing is not null)
+                {
+                    if (!await AvailableSessions(receipt.Owner).AnyAsync(s => s.Id == existing.Id, ct)) throw new EvidenceCopyUnavailableException();
+                    markers.Add(existing.EvidenceCopyId);
+                    continue;
+                }
+                // A recording with no SessionNum channel keeps the key it had before Sim Sessions were stored.
+                var simSessionKey = data.SimSessionNumber is int number ? FormattableString.Invariant($":{number}") : "";
+                var marker = new EvidenceCopyMarker
                 {
                     Id = Guid.NewGuid(),
-                    LapNumber = l.LapNumber,
-                    LapTimeSeconds = l.LapTimeSeconds
-                }).ToList()
-            });
+                    PurposeId = purpose.Id,
+                    Generation = purpose.Generation,
+                    Kind = EvidenceCopyKind.PrivateUpload,
+                    Provenance = scope.Provenance,
+                    Version = 1,
+                    KeyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                        $"private-upload:{scope.UserId}:{scope.CustomerId}:{data.CarId}:{data.TrackId}:{data.RecordedAt.UtcTicks}{simSessionKey}"))),
+                    OriginalAcquiredAt = receipt.OriginalAcquiredAt
+                };
+                db.EvidenceCopyMarkers.Add(marker);
+                db.PrivateUploadSessions.Add(new PrivateUploadSession
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = scope.UserId,
+                    CustomerId = scope.CustomerId,
+                    Provenance = scope.Provenance,
+                    EvidenceCopyId = marker.Id,
+                    CarId = data.CarId,
+                    TrackId = data.TrackId,
+                    RecordedAt = data.RecordedAt,
+                    SessionType = data.SessionType,
+                    SimSessionNumber = data.SimSessionNumber,
+                    Laps = data.Laps.Select(l => new PrivateUploadedLap
+                    {
+                        Id = Guid.NewGuid(),
+                        LapNumber = l.LapNumber,
+                        LapTimeSeconds = l.LapTimeSeconds
+                    }).ToList()
+                });
+                markers.Add(marker.Id);
+                added.Add(data);
+            }
+            if (added.Count == 0) return markers;
             // A newly contributed lap can change every owner summary for this car/track.
             // Invalidate derivatives while keeping the earlier private sources available,
             // and advance preparation version so delayed writers cannot publish old input sets.
-            var priorSources = await AvailableSessions(receipt.Owner).Where(s => s.CarId == data.CarId && s.TrackId == data.TrackId)
-                .Select(s => s.EvidenceCopyId).ToArrayAsync(ct);
             var copies = new EvidenceCopyLifecycle(db, clock, journal);
-            foreach (var source in priorSources) await copies.InvalidateDependentsAsync(source, Now, ct);
+            foreach (var (carId, trackId) in added.Select(d => (d.CarId, d.TrackId)).Distinct())
+            {
+                var priorSources = await AvailableSessions(receipt.Owner).Where(s => s.CarId == carId && s.TrackId == trackId)
+                    .Select(s => s.EvidenceCopyId).ToArrayAsync(ct);
+                foreach (var source in priorSources) await copies.InvalidateDependentsAsync(source, Now, ct);
+            }
             var currentPurpose = await db.EvidencePurposes.SingleAsync(p => p.Id == receipt.PurposeId, ct);
             await db.Entry(currentPurpose).ReloadAsync(ct);
             currentPurpose.EvidenceVersion++;
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return marker.Id;
+            return markers;
         }
         catch { db.ChangeTracker.Clear(); throw; }
     }
