@@ -15,6 +15,15 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.68] - 2026-12-04
+
+### Added
+
+- `AGENTS.md` says how the Microsoft Testing Platform runner combines test filters: repeating
+  `--filter-class` runs every class named, but adding `--filter-method` keeps only the tests that
+  match a class and the method pattern too, so a method outside the named classes ends
+  `Zero tests ran` (exit code 8) and needs a run of its own. No product behavior changes.
+
 ## [16.0.67] - 2026-12-04
 
 ### Changed
@@ -2691,7 +2700,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.67...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.68...HEAD
+[16.0.68]: https://github.com/jwh3times/apexracers/compare/v16.0.67...v16.0.68
 [16.0.67]: https://github.com/jwh3times/apexracers/compare/v16.0.66...v16.0.67
 [16.0.66]: https://github.com/jwh3times/apexracers/compare/v16.0.65...v16.0.66
 [16.0.65]: https://github.com/jwh3times/apexracers/compare/v16.0.64...v16.0.65
