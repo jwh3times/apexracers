@@ -10,7 +10,11 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     // Keep small font subsets as same-origin files, not data: URLs, for the SPA CSP.
     build: { assetsInlineLimit: 0 },
+    // Host ports are allocated (README.md#ports): fail on a busy port instead of drifting to the
+    // next one, which the API's ViteDev CORS origin would reject.
     server: {
+      port: 5173,
+      strictPort: true,
       proxy: {
         '/api': {
           target: apiTarget,
@@ -18,6 +22,7 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    preview: { port: 4173, strictPort: true },
     test: {
       environment: 'jsdom',
       globals: true,
