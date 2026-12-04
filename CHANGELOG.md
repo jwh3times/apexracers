@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.66] - 2026-12-03
+
+### Changed
+
+- The Vite dev server is pinned to port `5173` and `npm run preview` to `4173`, both with `strictPort`, so a port another local project already holds makes Vite fail at start instead of moving to the next free port, which the API's Development-only `ViteDev` CORS origin would reject. The **Ports** table in `README.md` now lists the preview port and the two synthetic browser/privacy test hosts (`8185`, `8186`), and describes the local host ports as this project's slot in a shared allocation, with new local ports taken from the block `41000`–`41099`.
+
 ## [16.0.65] - 2026-12-03
 
 ### Added
@@ -2662,7 +2668,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.65...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.66...HEAD
+[16.0.66]: https://github.com/jwh3times/apexracers/compare/v16.0.65...v16.0.66
 [16.0.65]: https://github.com/jwh3times/apexracers/compare/v16.0.64...v16.0.65
 [16.0.64]: https://github.com/jwh3times/apexracers/compare/v16.0.63...v16.0.64
 [16.0.63]: https://github.com/jwh3times/apexracers/compare/v16.0.62...v16.0.63
