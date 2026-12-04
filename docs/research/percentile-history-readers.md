@@ -72,8 +72,8 @@ Percentile calculation, recommendations, Week Detail and Strategy resolve their 
 Week from snapshot-witnessed metadata using the existing `SeasonCalendar` policy. Analytics uses
 the same discovered history, not a legacy cache joined to separately queried Personal Bests.
 Each weekly result carries Week ID/start date, Season/Track identity and names, Personal Best and
-evidence, uploaded session type when applicable, its own Field median and canonical selection.
-The weekly uploaded-session-type property serializes as a string through its property-local converter;
+evidence, `UploadedSessionType` when applicable, its own Field median and canonical selection.
+The weekly `UploadedSessionType` property serializes as a string through its property-local converter;
 other enum serialization is unchanged.
 Distinct Weeks contribute once across Seasons; equal dates use Week ID as the stable tie-break.
 

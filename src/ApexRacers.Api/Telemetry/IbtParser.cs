@@ -117,6 +117,7 @@ public static class IbtParser
         int airTempOff        = -1;
         int trackTempOff      = -1;
         int trackWetnessOff   = -1;
+        int sessionNumOff     = -1;
 
         for (int i = 0; i < numVars; i++)
         {
@@ -130,6 +131,7 @@ public static class IbtParser
                 case "AirTemp":        airTempOff        = off; break;
                 case "TrackTemp":      trackTempOff      = off; break;
                 case "TrackWetness":   trackWetnessOff   = off; break;
+                case "SessionNum":     sessionNumOff     = off; break;
             }
         }
 
@@ -165,11 +167,18 @@ public static class IbtParser
                 if (prevLapCompleted >= 0 && lapCompleted > prevLapCompleted)
                 {
                     float lapTime = RFloat(rec, lapLastLapTimeOff);
+                    // The lap belongs to the Sim Session recorded in the sample that completed it.
+                    // WeekendInfo.EventType is the same for every Sim Session of a Subsession, so
+                    // it never decides a lap's type (#193).
+                    int? simSessionNumber = sessionNumOff >= 0 ? RI32(rec, sessionNumOff) : null;
                     laps.Add(new ParsedLap
                     {
                         LapNumber = lapCompleted,
                         LapTimeSeconds = lapTime,
                         IsValid = lapTime > 0f,
+                        SimSessionNumber = simSessionNumber,
+                        SimSessionType = simSessionNumber is int number
+                            && info.SimSessionTypes.TryGetValue(number, out var type) ? type : LapSessionType.Unknown,
                     });
                 }
 
@@ -190,7 +199,6 @@ public static class IbtParser
             AirTempCelsius     = airTemp,
             TrackTempCelsius   = trackTemp,
             TrackWetness       = wetness,
-            SessionType        = info.SessionType,
             SessionDate        = DateTimeOffset.FromUnixTimeSeconds(sessionStartDate),
             Laps               = laps,
         };
@@ -206,7 +214,7 @@ public static class IbtParser
         int CarId, string CarName, string CarNameShort,
         long DriverCustomerId, string DriverName,
         float AirTempCelsius, float TrackTempCelsius,
-        LapSessionType SessionType);
+        IReadOnlyDictionary<int, LapSessionType> SimSessionTypes);
 
     private static YamlInfo ParseYaml(string yaml)
     {
@@ -220,16 +228,24 @@ public static class IbtParser
         string         driverName       = "";
         float          airTemp          = 0f;
         float          trackTemp        = 0f;
-        LapSessionType sessionType      = LapSessionType.Unknown;
 
         int  driverCarIdx   = 0;
         bool inDrivers      = false;
         int  currentCarIdx  = -1;
+        var  simSessions    = new SimSessionReader();
+        var  section        = "";
 
         foreach (var rawLine in yaml.Split('\n'))
         {
             var line    = rawLine.TrimEnd('\r');
             var trimmed = line.TrimStart();
+
+            if (line.Length > 0 && line[0] != ' ') section = line;
+            if (section == "SessionInfo:")
+            {
+                simSessions.Read(line);
+                continue;
+            }
 
             // Array items in the Drivers list start with "- "; strip that prefix
             // so subsequent key parsing is uniform.
@@ -244,7 +260,6 @@ public static class IbtParser
             else if (YamlVal(trimmed, "TrackConfigName:",    out v))     configName = v;
             else if (YamlVal(trimmed, "AirTemp:",            out v))     airTemp = ParseTemp(v);
             else if (YamlVal(trimmed, "TrackTemp:",          out v))     trackTemp = ParseTemp(v);
-            else if (YamlVal(trimmed, "EventType:",          out v))     sessionType = ParseEventType(v);
             else if (YamlVal(trimmed, "DriverCarIdx:",       out v))     int.TryParse(v, out driverCarIdx);
             else if (YamlVal(trimmed, "DriverUserID:",       out v) && !inDrivers) long.TryParse(v, out driverCustomerId);
             else if (trimmed == "Drivers:")                              inDrivers = true;
@@ -262,8 +277,71 @@ public static class IbtParser
                             carId, carName, carNameShort,
                             driverCustomerId, driverName,
                             airTemp, trackTemp,
-                            sessionType);
+                            simSessions.Types);
     }
+
+    /// <summary>Reads <c>SessionInfo.Sessions[*]</c> into SessionNum → Sim Session Type. Real captures
+    /// open each entry with <c>- SessionNum: N</c> at the <c>Sessions:</c> key's indentation and give
+    /// its own keys two columns further in; nested result lists sit deeper still and are ignored.</summary>
+    private sealed class SimSessionReader
+    {
+        private readonly Dictionary<int, LapSessionType> _types = [];
+        private int     _entryIndent = -1;
+        private int?    _number;
+        private string? _type;
+
+        public IReadOnlyDictionary<int, LapSessionType> Types
+        {
+            get { Flush(); return _types; }
+        }
+
+        public void Read(string line)
+        {
+            var trimmed = line.TrimStart(' ');
+            int indent  = line.Length - trimmed.Length;
+            if (trimmed == "Sessions:") { Flush(); _entryIndent = indent; return; }
+            if (_entryIndent < 0) return;
+
+            if (indent == _entryIndent && trimmed.StartsWith("- ", StringComparison.Ordinal))
+            {
+                Flush();
+                _number = null;
+                _type   = "";
+                trimmed = trimmed[2..];
+                indent += 2;
+            }
+            else if (indent <= _entryIndent)
+            {
+                Flush();
+                _entryIndent = -1;
+                return;
+            }
+
+            if (_type is null || indent != _entryIndent + 2) return;
+            if (YamlVal(trimmed, "SessionNum:", out var v)
+                && int.TryParse(v, System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out var number))
+                _number = number;
+            else if (YamlVal(trimmed, "SessionType:", out v))
+                _type = v;
+        }
+
+        private void Flush()
+        {
+            if (_number is int number && _type is not null)
+                _types.TryAdd(number, ClassifySimSessionType(_type));
+            _number = null;
+            _type   = null;
+        }
+    }
+
+    private static LapSessionType ClassifySimSessionType(string val) => val.Trim() switch
+    {
+        "Practice" or "Lone Practice"    => LapSessionType.Practice,
+        "Open Qualify" or "Lone Qualify" => LapSessionType.Qualifying,
+        "Race"                           => LapSessionType.Race,
+        _                                => LapSessionType.Unknown,
+    };
 
     private static bool YamlVal(string line, string key, out string value)
     {
@@ -275,16 +353,6 @@ public static class IbtParser
         value = "";
         return false;
     }
-
-    private static LapSessionType ParseEventType(string val) => val.Trim() switch
-    {
-        "Race"         => LapSessionType.Race,
-        "Practice"     => LapSessionType.Practice,
-        "Qualify"      => LapSessionType.Qualifying,
-        "Time Trial"   => LapSessionType.TimeTrial,
-        "Lone Qualify" => LapSessionType.LoneQualify,
-        _              => LapSessionType.Unknown,
-    };
 
     // Parses "26.11 C" or "26.11" → 26.11f
     private static float ParseTemp(string val)

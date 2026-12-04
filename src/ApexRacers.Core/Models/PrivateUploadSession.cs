@@ -13,6 +13,9 @@ public sealed class PrivateUploadSession
     public int TrackId { get; set; }
     public DateTimeOffset RecordedAt { get; set; }
     public LapSessionType SessionType { get; set; }
+    /// <summary>The recorded <c>SessionNum</c> of the Sim Session these laps were driven in; one upload
+    /// file can hold several. Null when the file recorded no <c>SessionNum</c> channel (#193).</summary>
+    public int? SimSessionNumber { get; set; }
     public List<PrivateUploadedLap> Laps { get; set; } = [];
 }
 
