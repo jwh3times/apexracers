@@ -139,6 +139,10 @@ or workflows satisfy those requirements.
 Someone who holds an ApexRacers account. A User need not have any iRacing racing identity.
 _Avoid_: Member, Customer, Account, Driver
 
+**Pending Deletion**:
+A User whose account deletion has been requested and can still be cancelled by its owner. While pending, the User has no access and none of their data is processed.
+_Avoid_: Deactivated, Suspended, Soft-deleted
+
 **Driver**:
 Someone with an iRacing racing identity, addressed by their Customer ID. Drivers exist independently of ApexRacers, and most are not Users.
 _Avoid_: Member, Customer, Racer, Competitor
@@ -239,6 +243,10 @@ Three different shapes of number are all called a "rank" somewhere in racing, an
 **Field**:
 The Drivers a Subject Driver is measured against for one Car and one Race Week — one Personal Best each, the Subject Driver's included. Only Race Laps put another Driver in a Field; an Uploaded Lap can only change whose Personal Best is being ranked.
 _Avoid_: Sample, Population, Grid, Entry list
+
+**Field Exclusion**:
+A Driver's standing request that their Race Laps be left out of every Field, including Fields measured before the request. Their official evidence may still be retained; it no longer counts toward anyone else's competitiveness metrics. Only the Driver's Verified Identity can lift it.
+_Avoid_: Opt-out, Erasure, Deletion, Suppression
 
 **Field Size**:
 How many Drivers a Field holds, counting the Subject Driver.
