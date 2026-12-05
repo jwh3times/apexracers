@@ -31,8 +31,9 @@
   once the work has merged.
 - `web/README.md` — frontend stack versions, commands, structure, API client, auth pattern,
   contexts and design system. **When:** a context, shared component or service is added under
-  `web/src/` (the project structure and contexts tables); the frontend auth flow or 401 interceptor
-  changes; design tokens or a UI pattern change (the design system section).
+  `web/src/` (the project structure and contexts tables); a helper is added, renamed or removed
+  under `web/src/utils/` (the `utils/` entry of the project structure); the frontend auth flow or
+  401 interceptor changes; design tokens or a UI pattern change (the design system section).
 - `docs/content-security-policy.md` — the browser resource policy, the built-SPA asset audit and the
   Development-only API-reference exceptions. **When:** `ContentSecurityPolicy` or
   `SecurityHeadersMiddleware` (`src/ApexRacers.Api/Middleware/`) changes, or the SPA gains a
@@ -71,7 +72,10 @@
   harnesses: the testing section).
 - `.claude/agents/react-frontend.md` — API client patterns, auth flow, design tokens, test rules.
   **When:** a frontend auth change (the Authentication and 401 interceptor sections); new design
-  tokens or a UI pattern (the Styling section); a new context, component or service (file structure).
+  tokens or a UI pattern (the Styling section); a new context, component or service (file structure);
+  a helper added, renamed or removed under `web/src/utils/` (the contracts that name it, such as the
+  Percentile display and Race week numbering contracts; the `src/utils/` file-structure line only
+  when the helper is its example).
 - `.claude/agents/postgres-specialist.md` — the full schema (both schemas, every table, PKs,
   indexes) and query patterns. **When:** a Core model, table or identity-schema table is added (the
   schema table and critical indexes).
