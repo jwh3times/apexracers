@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { percentileLabel, topShareLabel } from './percentile';
+import { expectedPercentileLabel, percentileLabel, topShareLabel } from './percentile';
 
 describe('topShareLabel', () => {
   it('labels a placement share the server computed', () => {
@@ -18,5 +18,12 @@ describe('percentileLabel', () => {
   it('formats a percentile rank to one decimal', () => {
     expect(percentileLabel(92.34)).toBe('92.3%');
     expect(percentileLabel(50)).toBe('50.0%');
+  });
+});
+
+describe('expectedPercentileLabel', () => {
+  it('formats an expected percentile to one decimal', () => {
+    expect(expectedPercentileLabel(85.06)).toBe('85.1%');
+    expect(expectedPercentileLabel(72)).toBe('72.0%');
   });
 });

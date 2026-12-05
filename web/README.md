@@ -160,7 +160,8 @@ src/
                           session.ts (signed-in session: tokens, claims, persistence, silent
                           refresh), driverDisclosure.ts (browser invalidation and pending
                           withdrawal veto), db.ts (IndexedDB helpers) + colocated *.test.ts siblings
-  utils/              ← formatLapTime, topShareLabel/percentileLabel, deriveAlerts, breadcrumbs,
+  utils/              ← formatLapTime, topShareLabel/percentileLabel/expectedPercentileLabel,
+                          deriveAlerts, breadcrumbs,
                           raceWeekNumber/raceWeekLabel (0-based Race Week Index → 1-based Race Week
                           Number), splitLabel (Split Index/Count → display label, null when unknown),
                           fieldSizeMessage (undersized-Field presentation copy),
@@ -190,7 +191,8 @@ which Personal Best evidence produced its reading.
 Recommendation responses keep the current Race Week's `percentileRank` separate from the historical
 `expectedPercentile` used for pace projection. A projected-only car has no place in the current Field,
 so its `percentileRank`, `topSharePercent`, and `fieldSize` are null; label its Expected Percentile
-instead of presenting it as a current Field result.
+instead of presenting it as a current Field result, and format it with `expectedPercentileLabel`,
+never `percentileLabel`.
 
 ## API client
 

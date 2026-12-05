@@ -53,7 +53,7 @@ Footer); `web/src/App.tsx` is the route list.
   `PaceSourceContext` (the app-lifetime official-only vs. Uploaded-Lap evidence choice; resets when
   the signed-in User changes).
 - **Utilities** (`web/src/utils/`): import the shared `formatLapTime`, `topShareLabel` /
-  `percentileLabel`, `fieldSizeMessage`, `deriveAlerts`, `breadcrumbs`, `raceWeekNumber` / `raceWeekLabel`, `splitLabel`, `unrepresentedEntriesNote`,
+  `percentileLabel` / `expectedPercentileLabel`, `fieldSizeMessage`, `deriveAlerts`, `breadcrumbs`, `raceWeekNumber` / `raceWeekLabel`, `splitLabel`, `unrepresentedEntriesNote`,
   `lapEvidenceLabel` / `lapEvidenceDescription` / `isUploadedEvidence`, `seriesWeekPath` — **don't**
   re-inline these in pages. `raceWeekNumber(index)` / `raceWeekLabel(index)` convert the zero-based
   Race Week Index the API/router carry into the one-based Race Week Number drivers read (`CONTEXT.md`

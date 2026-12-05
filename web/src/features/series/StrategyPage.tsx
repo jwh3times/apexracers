@@ -3,7 +3,7 @@ import { api, type CarStrategy } from '../../services/api';
 import ResourceView from '../../components/ResourceView';
 import { useDriverResource } from '../../hooks/useDriverResource';
 import { formatLapTime } from '../../utils/lapTime';
-import { topShareLabel } from '../../utils/percentile';
+import { expectedPercentileLabel, topShareLabel } from '../../utils/percentile';
 import { fieldSizeMessage } from '../../utils/fieldSize';
 import { raceWeekNumber } from '../../utils/raceWeek';
 
@@ -97,7 +97,7 @@ function CarStrategyCard({ car, personalized }: { car: CarStrategy; personalized
               <span className="text-small-fluid text-on-surface-variant">
                 Expected Percentile{' '}
                 <span className="text-primary-container font-mono">
-                  {car.expectedPercentile.toFixed(1)}%
+                  {expectedPercentileLabel(car.expectedPercentile)}
                 </span>
               </span>
             )}

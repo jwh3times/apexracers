@@ -9,25 +9,29 @@ import { usePaceSource } from '../../context/PaceSourceContext';
 import ResourceView from '../../components/ResourceView';
 import { useDriverResource } from '../../hooks/useDriverResource';
 import { fieldSizeMessage } from '../../utils/fieldSize';
+import { expectedPercentileLabel, percentileLabel } from '../../utils/percentile';
 
 // A percentile is a share, not a placement — rendering 92.3 as "92.3th" read as an ordinal the
-// driver never held. The placement is carried separately as topSharePercent.
-function percentile(p: number): string {
-  return `${p.toFixed(1)}%`;
-}
-
+// driver never held. The placement is carried separately as topSharePercent. Each branch formats
+// its own text with its own helper, so an Expected Percentile is never passed off as a Percentile
+// Rank.
 function percentileMetric(rec: CarRecommendation) {
-  return rec.percentileRank == null
-    ? {
-        label: 'Expected Percentile',
-        value: rec.expectedPercentile,
-        presentable: rec.expectedPercentile != null,
-      }
-    : {
-        label: 'Percentile Rank',
-        value: rec.percentileRank,
-        presentable: rec.isPercentilePresentable,
-      };
+  if (rec.percentileRank == null) {
+    const value = rec.expectedPercentile;
+    return {
+      label: 'Expected Percentile',
+      value,
+      presentable: value != null,
+      text: value == null ? '—' : expectedPercentileLabel(value),
+    };
+  }
+  const presentable = rec.isPercentilePresentable;
+  return {
+    label: 'Percentile Rank',
+    value: rec.percentileRank,
+    presentable,
+    text: presentable ? percentileLabel(rec.percentileRank) : '—',
+  };
 }
 
 function HeroCard({
@@ -82,7 +86,7 @@ function HeroCard({
           <div>
             <p className="text-th text-on-surface-variant mb-1">{metric.label}</p>
             <span className="font-mono text-[22px] font-bold text-primary-container leading-none">
-              {metric.presentable && metric.value != null ? percentile(metric.value) : '—'}
+              {metric.text}
             </span>
           </div>
           {rec.fieldSize != null && (
@@ -179,7 +183,7 @@ function RecommendationTable({
                 <span className="block font-sans text-small-fluid text-on-surface-variant">
                   {metric.label}
                 </span>
-                {metric.presentable && metric.value != null ? percentile(metric.value) : '—'}
+                {metric.text}
               </td>
               <td className="td-p text-small-fluid text-on-surface-variant text-right tabular-nums">
                 <span
