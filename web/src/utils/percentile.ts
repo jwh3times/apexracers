@@ -13,3 +13,14 @@ export function topShareLabel(topSharePercent: number): string {
 export function percentileLabel(rank: number): string {
   return `${rank.toFixed(1)}%`;
 }
+
+/**
+ * Format an Expected Percentile for display — one decimal, as the API returns it.
+ *
+ * An Expected Percentile is the historical average used to project pace, not a Percentile Rank:
+ * it holds no Field Position. The text matches `percentileLabel`; the separate name keeps each
+ * page saying which of the two it shows.
+ */
+export function expectedPercentileLabel(expectedPercentile: number): string {
+  return `${expectedPercentile.toFixed(1)}%`;
+}

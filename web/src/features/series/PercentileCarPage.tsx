@@ -5,6 +5,7 @@ import CalculationSource from '../../components/CalculationSource';
 import { usePaceSource } from '../../context/PaceSourceContext';
 import { formatLapTime } from '../../utils/lapTime';
 import { fieldSizeMessage } from '../../utils/fieldSize';
+import { percentileLabel } from '../../utils/percentile';
 import { lapEvidenceDescription, lapEvidenceLabel } from '../../utils/lapEvidence';
 import { useDriverResource } from '../../hooks/useDriverResource';
 import { raceWeekNumber } from '../../utils/raceWeek';
@@ -162,7 +163,7 @@ export default function PercentileCarPage() {
                         <p className="text-section-head text-on-surface">
                           You're faster than{' '}
                           <span className="text-primary-container">
-                            {result.percentileRank.toFixed(1)}%
+                            {percentileLabel(result.percentileRank)}
                           </span>{' '}
                           of the field
                         </p>
@@ -251,7 +252,7 @@ export default function PercentileCarPage() {
                           ? [
                               {
                                 label: 'Percentile rank',
-                                value: `${result.percentileRank.toFixed(1)}%`,
+                                value: percentileLabel(result.percentileRank),
                               },
                               { label: 'Drivers ahead', value: driversAhead.toLocaleString() },
                             ]

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import PercentileCarPage from './PercentileCarPage';
@@ -138,7 +138,11 @@ describe('PercentileCarPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText(/you're faster than/i)).toBeInTheDocument());
-    expect(screen.getAllByText(/73\.4%/).length).toBeGreaterThan(0);
+    // The Percentile Rank, to one decimal, in the headline and again in the stat grid.
+    expect(within(screen.getByText(/you're faster than/i)).getByText('73.4%')).toBeInTheDocument();
+    expect(
+      within(screen.getByText('Percentile rank').parentElement!).getByText('73.4%')
+    ).toBeInTheDocument();
     expect(screen.getAllByText(/500/).length).toBeGreaterThan(0);
   });
 
