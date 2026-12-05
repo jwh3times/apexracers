@@ -68,6 +68,26 @@ public sealed class PrivateUploadLifecycleTests(PostgreSqlFixture postgres)
     }
 
     [Fact]
+    public async Task RecordingWhoseLapCounterRestartsPersistsEachTimedLapOnceWithItsOwnTime()
+    {
+        await using var f = await CreateAsync();
+        await f.GrantAsync();
+        // As in real time attack recordings (#624): each time posts after its lap's completion, and a
+        // reset to the pits zeroes LapCompleted for one sample before restoring it.
+        using var recording = FakeIbtBuilder.Build(customerId: f.Scope.CustomerId, sessionDate: f.Clock.Now.ToUnixTimeSeconds(),
+            samples: [new(0, 0), new(1, 0), new(1, -1), new(2, -1), new(2, 88.25f), new(3, 88.25f), new(3, 86.5f),
+                new(0, 86.5f), new(3, 86.5f)]);
+
+        var outcome = await f.Service.ProcessSyntheticAsync(recording, f.Scope, Ct);
+
+        Assert.True(outcome.Persisted);
+        Assert.Equal(2, outcome.ValidLaps);
+        var stored = await f.Db.PrivateUploadSessions.AsNoTracking().Include(s => s.Laps).SingleAsync(Ct);
+        Assert.Equal([(2, 88.25), (3, 86.5)],
+            stored.Laps.OrderBy(l => l.LapNumber).Select(l => (l.LapNumber, Math.Round(l.LapTimeSeconds, 3))).ToArray());
+    }
+
+    [Fact]
     public async Task RecordingWithOneStoredAndOneNewSimSessionKeepsTheStoredOneAndAddsTheOther()
     {
         await using var f = await CreateAsync();
