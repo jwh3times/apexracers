@@ -73,8 +73,9 @@
 - `.claude/agents/react-frontend.md` — API client patterns, auth flow, design tokens, test rules.
   **When:** a frontend auth change (the Authentication and 401 interceptor sections); new design
   tokens or a UI pattern (the Styling section); a new context, component or service (file structure);
-  a helper added, renamed or removed under `web/src/utils/` (the `src/utils/` file-structure line and
-  the contracts that name helpers, such as the Percentile display and Race week numbering contracts).
+  a helper added, renamed or removed under `web/src/utils/` (the contracts that name it, such as the
+  Percentile display and Race week numbering contracts; the `src/utils/` file-structure line only
+  when the helper is its example).
 - `.claude/agents/postgres-specialist.md` — the full schema (both schemas, every table, PKs,
   indexes) and query patterns. **When:** a Core model, table or identity-schema table is added (the
   schema table and critical indexes).
