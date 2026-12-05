@@ -15,6 +15,16 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.72] - 2026-12-04
+
+### Changed
+
+- Pages format a Percentile Rank through the shared `percentileLabel` helper instead of inline
+  (#618): the Percentile Car page's headline and stat grid, and the Percentile Rank on the
+  Recommendations page. An Expected Percentile, which is not a Percentile Rank, now has its own
+  `expectedPercentileLabel`, used on the Recommendations and Strategy pages. Every page shows the
+  same text as before; win percentages keep their own formatting.
+
 ## [16.0.71] - 2026-12-04
 
 ### Fixed
@@ -2729,7 +2739,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.71...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.72...HEAD
+[16.0.72]: https://github.com/jwh3times/apexracers/compare/v16.0.71...v16.0.72
 [16.0.71]: https://github.com/jwh3times/apexracers/compare/v16.0.70...v16.0.71
 [16.0.70]: https://github.com/jwh3times/apexracers/compare/v16.0.69...v16.0.70
 [16.0.69]: https://github.com/jwh3times/apexracers/compare/v16.0.68...v16.0.69
