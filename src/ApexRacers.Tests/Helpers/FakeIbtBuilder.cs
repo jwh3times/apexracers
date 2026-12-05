@@ -10,22 +10,31 @@ internal static class FakeIbtBuilder
     private const int HeaderSize    = 144; // irsdk_header + irsdk_diskSubHeader
     private const int VarHeaderSize = 144;
 
+    /// <summary>One data record's lap channels.</summary>
+    public readonly record struct Sample(int LapCompleted, float LapLastLapTime, int SessionNum = 0);
+
     /// <summary>
     /// Builds a seekable MemoryStream containing a syntactically valid .ibt file.
     /// </summary>
-    /// <param name="laps">Number of completed laps to emit.</param>
-    /// <param name="lapTime">Lap time (seconds) written to each completed lap record.</param>
-    /// <param name="validLaps">When false, writes a negative lapTime so IsValid=false.</param>
+    /// <param name="laps">Number of completed laps to emit. As in real captures (#624), each lap is two
+    /// records: the one where <c>LapCompleted</c> rises, still holding the previous lap's
+    /// <c>LapLastLapTime</c>, then the one where iRacing posts this lap's time.</param>
+    /// <param name="lapTime">The first lap's time in seconds; each later lap is 1 ms slower, so every posting
+    /// changes <c>LapLastLapTime</c> as real consecutive laps do.</param>
+    /// <param name="validLaps">When false, every lap posts iRacing's <c>-1</c>, so IsValid=false. Only the
+    /// first posting changes the value, so the later laps stay untimed.</param>
     /// <param name="includesLapVars">When false, omits every channel (LapCompleted/LapLastLapTime/SessionNum) → empty laps list.</param>
     /// <param name="eventType">The <c>WeekendInfo.EventType</c> value; null omits the key.</param>
     /// <param name="simSessions"><c>SessionInfo.Sessions[*]</c> as (SessionNum, SessionType); null gives one
     /// <c>Practice</c> session numbered 0, matching the default <paramref name="eventType"/>.</param>
     /// <param name="includesSessionInfo">When false, omits the whole <c>SessionInfo</c> block.</param>
-    /// <param name="sessionNums">The <c>SessionNum</c> channel value of each record (laps + 1 of them); null
-    /// records the first Sim Session's number throughout.</param>
+    /// <param name="sessionNums">The <c>SessionNum</c> value of the baseline record and of each lap's records
+    /// (laps + 1 of them); null records the first Sim Session's number throughout.</param>
     /// <param name="includesSessionNum">When false, omits the <c>SessionNum</c> channel.</param>
     /// <param name="sessionInfoYaml">A raw <c>SessionInfo</c> block used in place of the generated one, for
     /// layouts the generated block does not produce.</param>
+    /// <param name="samples">Every data record's lap channels, in place of the ones <paramref name="laps"/>
+    /// generates, for counter sequences real captures show (#624).</param>
     public static MemoryStream Build(
         int            laps           = 2,
         float          lapTime        = 90.5f,
@@ -45,9 +54,14 @@ internal static class FakeIbtBuilder
         bool           includesSessionInfo = true,
         IReadOnlyList<int>? sessionNums = null,
         bool           includesSessionNum = true,
-        string?        sessionInfoYaml = null)
+        string?        sessionInfoYaml = null,
+        IReadOnlyList<Sample>? samples = null)
     {
         simSessions ??= [(0, "Practice")];
+        if (sessionNums is not null && sessionNums.Count != laps + 1)
+            throw new ArgumentException("One SessionNum per lap, plus the baseline (laps + 1), is required.", nameof(sessionNums));
+        int defaultSessionNum = simSessions.Count > 0 ? simSessions[0].Number : 0;
+        samples ??= GenerateSamples(laps, lapTime, validLaps, sessionNums, defaultSessionNum);
         var sessionInfo = sessionInfoYaml ?? (includesSessionInfo ? BuildSessionInfo(simSessions) : null);
         var yamlBytes = Encoding.UTF8.GetBytes(BuildYaml(
             trackId, trackName, configName, carId, carName, carNameShort, customerId, driverName, eventType, sessionInfo));
@@ -60,14 +74,7 @@ internal static class FakeIbtBuilder
         // LapCompleted(int32) + LapLastLapTime(float) [+ SessionNum(int32)]
         int bufLen            = includesLapVars ? (withSessionNum ? 12 : 8) : 0;
         int firstBufOffset    = varHeaderOffset + numVars * VarHeaderSize;
-        if (sessionNums is not null && sessionNums.Count != laps + 1)
-            throw new ArgumentException("One SessionNum per record (laps + 1) is required.", nameof(sessionNums));
-        int defaultSessionNum = simSessions.Count > 0 ? simSessions[0].Number : 0;
-
-        // N laps requires N+1 records:
-        //   rec 0: LapCompleted=0  → sets prevLapCompleted; no lap emitted
-        //   rec r: LapCompleted=r  → lap r emitted
-        int sessionRecordCount = includesLapVars ? laps + 1 : 1;
+        int sessionRecordCount = includesLapVars ? samples.Count : 1;
         int totalSize          = firstBufOffset + sessionRecordCount * Math.Max(bufLen, 1);
 
         var buf = new byte[totalSize];
@@ -108,18 +115,34 @@ internal static class FakeIbtBuilder
             }
 
             // ── Data records ──────────────────────────────────────────────────
-            for (int r = 0; r <= laps; r++)
+            for (int r = 0; r < samples.Count; r++)
             {
                 int recOffset = firstBufOffset + r * bufLen;
-                WriteI32(buf, recOffset, r);                                      // LapCompleted
-                float lt = r > 0 ? (validLaps ? lapTime : -1.0f) : 0f;
-                WriteF32(buf, recOffset + 4, lt);                                 // LapLastLapTime
+                WriteI32(buf, recOffset, samples[r].LapCompleted);
+                WriteF32(buf, recOffset + 4, samples[r].LapLastLapTime);
                 if (withSessionNum)
-                    WriteI32(buf, recOffset + 8, sessionNums?[r] ?? defaultSessionNum); // SessionNum
+                    WriteI32(buf, recOffset + 8, samples[r].SessionNum);
             }
         }
 
         return new MemoryStream(buf);
+    }
+
+    // Record 0 is the baseline (LapCompleted=0). Lap r is the rise record, still holding the previous
+    // posting, then the posting record that carries lap r's own time.
+    private static Sample[] GenerateSamples(int laps, float lapTime, bool validLaps, IReadOnlyList<int>? sessionNums,
+        int defaultSessionNum)
+    {
+        var samples = new List<Sample> { new(0, 0f, sessionNums?[0] ?? defaultSessionNum) };
+        float posted = 0f;
+        for (int r = 1; r <= laps; r++)
+        {
+            int sessionNum = sessionNums?[r] ?? defaultSessionNum;
+            samples.Add(new(r, posted, sessionNum));
+            posted = validLaps ? lapTime + (r - 1) * 0.001f : -1f;
+            samples.Add(new(r, posted, sessionNum));
+        }
+        return [.. samples];
     }
 
     // Layout follows real captures: each Sessions entry opens with " - SessionNum: N", its keys sit

@@ -145,7 +145,7 @@ public static class IbtParser
         {
             stream.Seek(firstBufOffset, SeekOrigin.Begin);
             var rec = new byte[bufLen];
-            int prevLapCompleted = -1;
+            var completions = new LapCompletionReader(info.SimSessionTypes, laps);
             bool condRead = false;
 
             for (int r = 0; r < sessionRecordCount; r++)
@@ -162,28 +162,11 @@ public static class IbtParser
                     condRead = true;
                 }
 
-                int lapCompleted = RI32(rec, lapCompletedOff);
-
-                if (prevLapCompleted >= 0 && lapCompleted > prevLapCompleted)
-                {
-                    float lapTime = RFloat(rec, lapLastLapTimeOff);
-                    // The lap belongs to the Sim Session recorded in the sample that completed it.
-                    // WeekendInfo.EventType is the same for every Sim Session of a Subsession, so
-                    // it never decides a lap's type (#193).
-                    int? simSessionNumber = sessionNumOff >= 0 ? RI32(rec, sessionNumOff) : null;
-                    laps.Add(new ParsedLap
-                    {
-                        LapNumber = lapCompleted,
-                        LapTimeSeconds = lapTime,
-                        IsValid = lapTime > 0f,
-                        SimSessionNumber = simSessionNumber,
-                        SimSessionType = simSessionNumber is int number
-                            && info.SimSessionTypes.TryGetValue(number, out var type) ? type : LapSessionType.Unknown,
-                    });
-                }
-
-                prevLapCompleted = lapCompleted;
+                completions.Read(RI32(rec, lapCompletedOff), RFloat(rec, lapLastLapTimeOff),
+                    sessionNumOff >= 0 ? RI32(rec, sessionNumOff) : null);
             }
+
+            completions.Finish();
         }
 
         return new ParsedIbtSession
@@ -333,6 +316,76 @@ public static class IbtParser
             _number = null;
             _type   = null;
         }
+    }
+
+    /// <summary>Turns the <c>LapCompleted</c> and <c>LapLastLapTime</c> channels into laps (#624). In real
+    /// captures iRacing posts a lap's time 2–144 samples after <c>LapCompleted</c> rises, never on the rise
+    /// sample, and <c>LapCompleted</c> can fall back and climb again over laps already counted: a reset to the
+    /// pits, the swings after the checkered flag, a completion taken back on pit road. So a lap completes when
+    /// <c>LapCompleted</c> rises above the highest lap already completed in its Sim Session, and its time is the
+    /// next change in <c>LapLastLapTime</c>. A completion whose time never posts (a pit lap, a tow, a second
+    /// invalid lap in a row, the end of the recording) is an untimed lap. The first sample only sets the
+    /// baseline, since a recording can start mid-session, and a new Sim Session starts its count again.
+    /// A lap belongs to the Sim Session recorded in the sample that completed it; WeekendInfo.EventType is the
+    /// same for every Sim Session of a Subsession, so it never decides a lap's type (#193).</summary>
+    private sealed class LapCompletionReader(IReadOnlyDictionary<int, LapSessionType> simSessionTypes, List<ParsedLap> laps)
+    {
+        private bool _started;
+        private int? _simSessionNumber;
+        private int _highestCompleted;
+        private int _lastLapTimeBits;
+        private (int LapNumber, int? SimSessionNumber)? _awaitingTime;
+
+        public void Read(int lapCompleted, float lastLapTime, int? simSessionNumber)
+        {
+            int lastLapTimeBits = BitConverter.SingleToInt32Bits(lastLapTime);
+            if (!_started)
+            {
+                _started = true;
+                _simSessionNumber = simSessionNumber;
+                _highestCompleted = Math.Max(0, lapCompleted);
+                _lastLapTimeBits = lastLapTimeBits;
+                return;
+            }
+
+            if (simSessionNumber != _simSessionNumber)
+            {
+                Finish();
+                _simSessionNumber = simSessionNumber;
+                _highestCompleted = 0;
+            }
+
+            if (lapCompleted > _highestCompleted)
+            {
+                Finish();
+                _awaitingTime = (lapCompleted, simSessionNumber);
+                _highestCompleted = lapCompleted;
+            }
+
+            if (lastLapTimeBits != _lastLapTimeBits && _awaitingTime is { } lap)
+            {
+                Add(lap.LapNumber, lap.SimSessionNumber, lastLapTime);
+                _awaitingTime = null;
+            }
+            _lastLapTimeBits = lastLapTimeBits;
+        }
+
+        /// <summary>Records the lap still waiting for its time as untimed.</summary>
+        public void Finish()
+        {
+            if (_awaitingTime is { } lap) Add(lap.LapNumber, lap.SimSessionNumber, 0f);
+            _awaitingTime = null;
+        }
+
+        private void Add(int lapNumber, int? simSessionNumber, float lapTime) => laps.Add(new ParsedLap
+        {
+            LapNumber = lapNumber,
+            LapTimeSeconds = lapTime,
+            IsValid = lapTime > 0f,
+            SimSessionNumber = simSessionNumber,
+            SimSessionType = simSessionNumber is int number
+                && simSessionTypes.TryGetValue(number, out var type) ? type : LapSessionType.Unknown,
+        });
     }
 
     private static LapSessionType ClassifySimSessionType(string val) => val.Trim() switch

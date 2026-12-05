@@ -145,10 +145,9 @@ public class IbtParserTests
 
         var session = IbtParser.Parse(stream);
 
-        var lap = Assert.Single(session.Laps);
-        Assert.Equal(1, lap.LapNumber);
-        Assert.Equal(90.5, lap.LapTimeSeconds);
-        Assert.True(lap.IsValid);
+        // The cut record held lap 2's posting, so lap 2 completed but its time was never read (#624).
+        Assert.Equal([(1, 90.5, true), (2, 0, false)],
+            session.Laps.Select(l => (l.LapNumber, l.LapTimeSeconds, l.IsValid)).ToArray());
     }
 
     [Fact]
@@ -393,6 +392,105 @@ public class IbtParserTests
             [(1, 0, LapSessionType.Practice), (2, 0, LapSessionType.Practice),
              (3, 1, LapSessionType.Qualifying), (4, 1, LapSessionType.Qualifying)],
             session.Laps.Select(l => (l.LapNumber, l.SimSessionNumber!.Value, l.SimSessionType)).ToArray());
+    }
+
+    // ── Lap completion and posting (#624) ────────────────────────────────────────
+    // In real captures iRacing posts a lap's LapLastLapTime 2–144 samples after LapCompleted rises,
+    // never on the rise sample, and LapCompleted can fall back and climb again over laps already counted.
+
+    private static FakeIbtBuilder.Sample S(int lapCompleted, float lapLastLapTime, int sessionNum = 0) =>
+        new(lapCompleted, lapLastLapTime, sessionNum);
+
+    private static (int LapNumber, double LapTimeSeconds, bool IsValid)[] Laps(params FakeIbtBuilder.Sample[] samples)
+    {
+        using var stream = FakeIbtBuilder.Build(samples: samples);
+        return [.. IbtParser.Parse(stream).Laps.Select(l => (l.LapNumber, Math.Round(l.LapTimeSeconds, 3), l.IsValid))];
+    }
+
+    [Fact]
+    public void Parse_LapTime_IsThePostingThatFollowsTheLapsCompletion()
+    {
+        var laps = Laps(S(0, 0), S(1, 0), S(1, 90.5f), S(2, 90.5f), S(2, 91.25f), S(3, 91.25f), S(3, 89.75f));
+
+        Assert.Equal([(1, 90.5, true), (2, 91.25, true), (3, 89.75, true)], laps);
+    }
+
+    private static readonly Dictionary<string, FakeIbtBuilder.Sample[]> CounterFallsBackAndClimbsAgain = new()
+    {
+        // A reset to the pits zeroes the counters for one sample, then restores them.
+        ["one-sample reset"] = [S(0, 0), S(1, 0), S(1, 88.25f), S(2, 88.25f), S(2, 86.5f), S(0, 86.5f), S(2, 86.5f)],
+        // After the checkered flag the counter swings between the last two counts.
+        ["post-checkered swings"] = [S(0, 0), S(1, 0), S(1, 88.25f), S(2, 88.25f), S(2, 86.5f),
+            S(1, 86.5f), S(2, 86.5f), S(1, 86.5f), S(2, 86.5f)],
+    };
+
+    [Theory]
+    [InlineData("one-sample reset")]
+    [InlineData("post-checkered swings")]
+    public void Parse_CounterThatFallsBackAndClimbsAgain_RecordsEachLapOnce(string shape)
+    {
+        Assert.Equal([(1, 88.25, true), (2, 86.5, true)], Laps(CounterFallsBackAndClimbsAgain[shape]));
+    }
+
+    [Fact]
+    public void Parse_CompletionRetractedBeforeItsPosting_IsRecordedOnceWithTheLaterPosting()
+    {
+        // A pit-lane start: the counter rises on pit road, is taken back, then rises on the real completion.
+        var laps = Laps(S(0, 0), S(1, 0), S(0, 0), S(1, 0), S(1, 214.75f), S(2, 214.75f), S(2, 147.25f));
+
+        Assert.Equal([(1, 214.75, true), (2, 147.25, true)], laps);
+    }
+
+    [Fact]
+    public void Parse_CompletionThatNeverPosts_IsUntimedAndTheNextLapKeepsItsOwnTime()
+    {
+        var laps = Laps(S(0, 0), S(1, 0), S(1, 90.5f), S(2, 90.5f), S(3, 90.5f), S(3, 92.25f));
+
+        Assert.Equal([(1, 90.5, true), (2, 0, false), (3, 92.25, true)], laps);
+    }
+
+    [Fact]
+    public void Parse_RecordingStartedMidSession_EmitsNoLapForItsFirstSample()
+    {
+        // The first sample's count and time are the baseline, so lap 6 waits for a time that differs from it.
+        var laps = Laps(S(5, 88.5f), S(6, 88.5f), S(6, 87.25f));
+
+        Assert.Equal([(6, 87.25, true)], laps);
+    }
+
+    [Fact]
+    public void Parse_RecordingStartedBeforeTheFirstLap_EmitsNoLapZero()
+    {
+        // LapCompleted reads -1 until the car first crosses the line; lap numbers start at 1.
+        var laps = Laps(S(-1, 0), S(0, 0), S(1, 0), S(1, 90.5f));
+
+        Assert.Equal([(1, 90.5, true)], laps);
+    }
+
+    [Fact]
+    public void Parse_LapStillWaitingForItsTimeAtASimSessionChange_IsUntimed()
+    {
+        using var stream = FakeIbtBuilder.Build(eventType: "Race", simSessions: RaceSimSessions, samples:
+            [S(0, 0, 0), S(1, 0, 0), S(1, 90.5f, 0), S(2, 90.5f, 0),
+             S(0, 93.25f, 1), S(1, 93.25f, 1), S(1, 95.75f, 1)]);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal([(1, 0, 90.5), (2, 0, 0), (1, 1, 95.75)],
+            session.Laps.Select(l => (l.LapNumber, l.SimSessionNumber!.Value, Math.Round(l.LapTimeSeconds, 3))).ToArray());
+    }
+
+    [Fact]
+    public void Parse_SimSessionThatRestartsTheCount_KeepsItsOwnLaps()
+    {
+        using var stream = FakeIbtBuilder.Build(eventType: "Race", simSessions: RaceSimSessions, samples:
+            [S(0, 0, 0), S(1, 0, 0), S(1, 90.5f, 0), S(2, 90.5f, 0), S(2, 91.25f, 0),
+             S(0, 91.25f, 1), S(1, 91.25f, 1), S(1, 95.75f, 1)]);
+
+        var session = IbtParser.Parse(stream);
+
+        Assert.Equal([(1, 0, 90.5), (2, 0, 91.25), (1, 1, 95.75)],
+            session.Laps.Select(l => (l.LapNumber, l.SimSessionNumber!.Value, Math.Round(l.LapTimeSeconds, 3))).ToArray());
     }
 
     [Fact]
