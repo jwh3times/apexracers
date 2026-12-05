@@ -453,7 +453,8 @@ public class IbtParserTests
     public void Parse_RecordingStartedMidSession_EmitsNoLapForItsFirstSample()
     {
         // The first sample's count and time are the baseline, so lap 6 waits for a time that differs from it.
-        var laps = Laps(S(5, 88.5f), S(6, 88.5f), S(6, 87.25f));
+        // At 60 Hz the starting count repeats before the next lap, and that repeat completes nothing.
+        var laps = Laps(S(5, 88.5f), S(5, 88.5f), S(6, 88.5f), S(6, 87.25f));
 
         Assert.Equal([(6, 87.25, true)], laps);
     }
