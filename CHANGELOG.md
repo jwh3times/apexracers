@@ -15,6 +15,16 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.0.73] - 2026-12-05
+
+### Changed
+
+- The docs refresh now updates the frontend docs that list the `web/src/utils/` helpers when a
+  helper is added, renamed or removed (#629). Before, it updated them only for contexts, components
+  and services. The Doc map in `docs/agents/docs.md` now sends such a change to the `web/README.md`
+  project structure and to the `react-frontend` agent sections that name helpers. The app is
+  unchanged.
+
 ## [16.0.72] - 2026-12-04
 
 ### Changed
@@ -2739,7 +2749,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.72...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.0.73...HEAD
+[16.0.73]: https://github.com/jwh3times/apexracers/compare/v16.0.72...v16.0.73
 [16.0.72]: https://github.com/jwh3times/apexracers/compare/v16.0.71...v16.0.72
 [16.0.71]: https://github.com/jwh3times/apexracers/compare/v16.0.70...v16.0.71
 [16.0.70]: https://github.com/jwh3times/apexracers/compare/v16.0.69...v16.0.70
