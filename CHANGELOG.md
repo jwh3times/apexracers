@@ -15,6 +15,17 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.2.1] - 2026-12-06
+
+### Changed
+
+- Contributor docs: the react-frontend agent's testing rules and `web/README.md` say when a visual
+  baseline needs refreshing. A branch that changes the text or layout of a page the screenshot tests
+  capture (home, login, terms, privacy) refreshes that page's baseline on the branch before its PR
+  is ready; otherwise the `Playwright E2E` check goes red, as it did on #632 and #644.
+
+  No product behavior changes.
+
 ## [16.2.0] - 2026-12-06
 
 ### Added
@@ -2831,7 +2842,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.2.0...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.2.1...HEAD
+[16.2.1]: https://github.com/jwh3times/apexracers/compare/v16.2.0...v16.2.1
 [16.2.0]: https://github.com/jwh3times/apexracers/compare/v16.1.1...v16.2.0
 [16.1.1]: https://github.com/jwh3times/apexracers/compare/v16.1.0...v16.1.1
 [16.1.0]: https://github.com/jwh3times/apexracers/compare/v16.0.74...v16.1.0
