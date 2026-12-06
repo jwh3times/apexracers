@@ -241,11 +241,11 @@ credentials (see `src/AGENTS.md`).
 
 ## Transactional email
 
-Account-confirmation, password-reset, and email-change-verification emails are sent through the
-configured email provider when `ACS_CONNECTION_STRING` is set. The API also reads
+Account-confirmation, password-reset, email-change-verification and account-deletion emails are
+sent through the configured email provider when `ACS_CONNECTION_STRING` is set. The API also reads
 `ACS_SENDER_ADDRESS` and `APP_BASE_URL` to build account links. When
 `ACS_CONNECTION_STRING` is not set, the API logs the subject only and delivers nothing —
-account links are never logged, because they carry single-use credentials.
+account links are never logged, because they carry credentials.
 
 To follow a reset or confirmation link locally, set `DEV_MAIL_DROP_PATH` to a directory and the
 API writes each outbound email there as JSON instead of sending it. `docker compose up` does this

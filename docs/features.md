@@ -138,6 +138,12 @@ device at once and puts the account into Pending Deletion (see [`CONTEXT.md`](..
 7 days. During that time a correct sign-in issues no session and offers only to cancel the deletion;
 cancelling signs in and leaves the account as it was. Wrong credentials still get the same generic
 refusal as any other failed sign-in, so only the password holder learns that an account is pending.
+The request also emails the owner the deletion date and a link that cancels the deletion until then.
+Opening the link only shows the choice; the deletion is cancelled when the reader presses
+**Keep my account**, so a mail system that opens links to scan them cannot undo it. The link works
+only for that one request, cancels without signing in, and stops working after a password reset;
+signing in with the new password can still cancel. Whichever way the deletion is cancelled, the owner
+is emailed to confirm it.
 When the 7 days end, a background pass removes the account, and its email address can register
 again. The only Admin cannot delete their account, and an account linked to a Driver cannot yet
 delete itself from Settings; the Privacy Policy describes asking by email instead.

@@ -2,9 +2,10 @@ import { api, type AccountDeletionLinkResult } from '../../services/api';
 
 /**
  * Each emailed cancel link is followed once per page load, however often its page mounts. The app
- * remounts its routes when the signed-in User changes, and opening the link in a browser that still
- * holds the session the deletion revoked does exactly that, mid-request. A second request would
- * find the deletion the first had just cancelled and report it "already cancelled".
+ * remounts its routes when the signed-in User changes, which a browser still holding the session
+ * the deletion revoked does when that session is dropped. Should that land while the request from
+ * a Keep my account press is in flight, a second press would find the deletion the first had just
+ * cancelled and report it "already cancelled".
  */
 const followed = new Map<string, Promise<AccountDeletionLinkResult>>();
 
@@ -18,7 +19,7 @@ export function followCancelLink(
   if (!result) {
     result = api.cancelAccountDeletionByLink(requestId, token);
     followed.set(key, result);
-    // A failed request can be retried by opening the link again.
+    // A failed request is forgotten, so pressing Keep my account again retries it.
     result.catch(() => followed.delete(key));
   }
   return result;
