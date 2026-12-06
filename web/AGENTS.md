@@ -54,7 +54,8 @@ Footer); `web/src/App.tsx` is the route list.
   the signed-in User changes).
 - **Utilities** (`web/src/utils/`): import the shared `formatLapTime`, `topShareLabel` /
   `percentileLabel` / `expectedPercentileLabel`, `fieldSizeMessage`, `deriveAlerts`, `breadcrumbs`, `raceWeekNumber` / `raceWeekLabel`, `splitLabel`, `unrepresentedEntriesNote`,
-  `lapEvidenceLabel` / `lapEvidenceDescription` / `isUploadedEvidence`, `seriesWeekPath` — **don't**
+  `lapEvidenceLabel` / `lapEvidenceDescription` / `isUploadedEvidence`, `seriesWeekPath`,
+  `deletionDateLabel` / `DELETION_GRACE_DAYS` (an account's deletion due date and grace period) — **don't**
   re-inline these in pages. `raceWeekNumber(index)` / `raceWeekLabel(index)` convert the zero-based
   Race Week Index the API/router carry into the one-based Race Week Number drivers read (`CONTEXT.md`
   is the canonical definition of both terms); convert only at the display boundary and keep passing

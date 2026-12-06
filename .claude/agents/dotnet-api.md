@@ -22,7 +22,7 @@ The project guide `AGENTS.md` (already loaded into this session) covers the proj
 
 ## Controllers — the .NET specifics
 
-`src/AGENTS.md` covers the no-logic rule. The details it doesn't: extract user identity from `User.FindFirstValue(JwtRegisteredClaimNames.Sub)` and parse the `Guid` before passing it to the service. When that User's Subject Driver is needed, resolve it through `SubjectDriverContext` and name the resulting local `subjectDriverCustId`; a Customer ID supplied for an arbitrary Driver lookup is already the Subject Driver and does not go through that context. For error cases **don't catch to `BadRequest(ex.Message)`** — let the service `throw` and `ExceptionHandlingMiddleware` map it (status map in `src/AGENTS.md`). Return an explicit result only for non-exception outcomes that need a specific code (e.g. a `404`/`501`). Note sign-in is not one of these: it has exactly two outcomes, `200` and a generic `401` — see "Account existence never leaks out of the auth surface".
+`src/AGENTS.md` covers the no-logic rule. The details it doesn't: extract user identity from `User.FindFirstValue(JwtRegisteredClaimNames.Sub)` and parse the `Guid` before passing it to the service. When that User's Subject Driver is needed, resolve it through `SubjectDriverContext` and name the resulting local `subjectDriverCustId`; a Customer ID supplied for an arbitrary Driver lookup is already the Subject Driver and does not go through that context. For error cases **don't catch to `BadRequest(ex.Message)`** — let the service `throw` and `ExceptionHandlingMiddleware` map it (status map in `src/AGENTS.md`). Return an explicit result only for non-exception outcomes that need a specific code (e.g. a `404`/`501`). Note sign-in is not one of these: every refusal is the same generic `401`, and the only other non-`200` outcome, Pending Deletion's `409`, is thrown (`AccountPendingDeletionException`) after the password verifies — see "Account existence never leaks out of the auth surface".
 
 ## Services — the .NET specifics
 
@@ -561,7 +561,12 @@ its physical session count. A connection whose evidence depends on unpooled beha
 lifecycle publisher's connection through the partitionable relay, sets `Pooling = false` with a
 comment saying why. Auth/JWT tests that issue refresh tokens use this path because the token
 must persist against its real user relationship. Keep fixtures provider-honest instead of replacing a
-production-valid query with a non-relational stand-in.
+production-valid query with a non-relational stand-in. A test that needs the real ordinary API over
+HTTP (Program, controllers, limiter, migrations, middleware) uses `Helpers/OrdinaryApiHost`:
+`StartAsync(postgres, applicationName, ct)` starts the built API in its own Development process over a
+fresh unpooled loopback fixture database and a temporary mail drop, and refuses any other target.
+Nothing in the host is replaced; seed through its `Options` and talk HTTP (`SignInAdmissionHttpTests`,
+`AccountDeletionHttpTests`).
 
 The ingestion `Worker` is a coverage-excluded I/O shell. Put SDK field mapping in the covered
 `CatalogIngest`, `WeatherIngest`, `TrackStateIngest`, or `SubsessionMapper` seams and relational

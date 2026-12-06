@@ -88,7 +88,9 @@ Read the [browser validity record](../docs/research/driver-browser-validity.md) 
 commands and limits; these cases do not certify Live authorization or deployed backup expiry.
 
 **Accessibility audits:** `web/e2e/a11y.spec.ts` runs WCAG 2.1 A/AA axe-core checks across 7 public
-pages and 7 authenticated pages and asserts zero violations. The shared helper
+pages and 7 authenticated pages, plus the Settings account-deletion dialog and the Pending Deletion
+sign-in state (a throwaway account requests its deletion, then cancels it), and asserts zero
+violations. The shared helper
 `web/e2e/helpers/a11y.ts` exports `auditA11y(page, opts?)` (runs `@axe-core/playwright` against the
 `wcag2a`/`wcag2aa` tagset), `formatViolations(violations)` (human-readable summary for test
 failure output) and `gotoAndSettle(page, path)` (waits for the route to render before an audit).
@@ -168,7 +170,8 @@ src/
                           unrepresentedEntriesNote (Team/AI entries a Field cannot show),
                           lapEvidenceLabel/lapEvidenceDescription/isUploadedEvidence (which evidence
                           produced a personal best), seriesWeekPath (a series' current-week link:
-                          Week Detail on the Demo surface, the schedule otherwise)
+                          Week Detail on the Demo surface, the schedule otherwise),
+                          deletionDateLabel/DELETION_GRACE_DAYS (an account's deletion due date)
                           + colocated *.test.ts siblings
   test/               ← setup.ts (Vitest global setup), apiMock.ts (shared api.ts mock factory for tests)
   App.tsx             ← route definitions, AppShell layout
