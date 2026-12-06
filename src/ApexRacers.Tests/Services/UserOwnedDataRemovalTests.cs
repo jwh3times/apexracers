@@ -86,6 +86,41 @@ public sealed class UserOwnedDataRemovalTests
         Assert.Equal([keeperLap.Id], await db.UploadedLaps.IgnoreQueryFilters().Select(l => l.Id).ToListAsync(Ct));
     }
 
+    [Fact]
+    public async Task Cleanup_pass_removes_every_User_whose_DeleteUser_completed_in_one_pass()
+    {
+        await using var db = DbContextFactory.Create(DataProvenance.Demo);
+        var first = await SeedUserAsync(db, 1001);
+        var second = await SeedUserAsync(db, 1002);
+        var pending = await SeedUserAsync(db, 1003);
+        var bystander = await SeedUserAsync(db, 1004);
+        db.DriverLifecycleOperations.AddRange(DeleteUser(first.GrantId, Now), DeleteUser(second.GrantId, Now),
+            DeleteUser(pending.GrantId, completedAt: null));
+        var firstFollow = Follow(first.GrantId, bystander.GrantId);
+        var secondFollow = Follow(bystander.GrantId, second.GrantId);
+        var keptFollow = Follow(pending.GrantId, bystander.GrantId);
+        db.AddRange(firstFollow, secondFollow, keptFollow);
+        var keptLaps = new[] { Lap(pending.UserId), Lap(bystander.UserId) };
+        db.UploadedLaps.AddRange([Lap(first.UserId), Lap(second.UserId), .. keptLaps]);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        await new EvidenceCopyLifecycle(db, new Clock()).ReconcileAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        Assert.Equal(new[] { pending.UserId, bystander.UserId }.Order(), (await db.Users.Select(u => u.Id).ToListAsync(Ct)).Order());
+        Assert.Equal([keptFollow.Id], await db.Set<PrivateDriverFollow>().Select(f => f.Id).ToListAsync(Ct));
+        Assert.Equal(keptLaps.Select(l => l.Id).Order(),
+            (await db.UploadedLaps.IgnoreQueryFilters().Select(l => l.Id).ToListAsync(Ct)).Order());
+        Assert.Equal(2, await db.DriverProofReceipts.CountAsync(p => p.Authority == string.Empty, Ct));
+    }
+
+    private static DriverLifecycleOperation DeleteUser(Guid grantId, DateTimeOffset? completedAt) => new()
+    {
+        Id = Guid.NewGuid(), GrantId = grantId, Kind = DriverLifecycleKind.DeleteUser, OriginalLossAt = Now.AddDays(-7),
+        AppliedRevision = 2, PrimaryAppliedAt = Now.AddDays(-7), CompletedAt = completedAt
+    };
+
     private static async Task<(Guid UserId, Guid GrantId)> SeedUserAsync(AppDbContext db, int customerId)
     {
         var user = new ApplicationUser { Id = Guid.NewGuid(), DisplayName = $"User {customerId}", UserName = $"{customerId}@example.test", Email = $"{customerId}@example.test" };
