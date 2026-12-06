@@ -1,3 +1,4 @@
+using System.Data.Common;
 using ApexRacers.Api.Services;
 using ApexRacers.Core;
 using ApexRacers.Core.Models;
@@ -5,6 +6,8 @@ using ApexRacers.Data;
 using ApexRacers.Tests.Helpers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -147,7 +150,194 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
 
         Assert.Equal(first, second);
         Assert.Single(await h.Db.AccountDeletionRequests.AsNoTracking().ToListAsync(Ct));
+        Assert.Single(h.Emails.Sent);
     }
+
+    // ── The emailed cancel link (#633) ─────────────────────────────────────────
+
+    [Fact]
+    public async Task A_request_emails_a_cancel_link_that_cancels_it_and_confirms_by_email()
+    {
+        await using var h = await HarnessAsync();
+        var user = await h.UserAsync("emailed");
+
+        var dueAt = await h.Service.RequestAsync(user.Id, Password, user.Email, Ct);
+
+        var requested = Assert.Single(h.Emails.Sent);
+        Assert.Equal((user.Email, "Your ApexRacers account is scheduled for deletion"), (requested.To, requested.Subject));
+        Assert.Contains("8 December 2026 at 12:00 UTC", requested.TextBody);
+        var request = await h.Db.AccountDeletionRequests.AsNoTracking().SingleAsync(Ct);
+        Assert.StartsWith(
+            $"https://test.apexracers.gg/cancel-deletion?request={request.Id:D}&token=",
+            LinkIn(requested));
+
+        h.Clock.Advance(TimeSpan.FromDays(3));
+        var outcome = await h.Service.CancelByLinkAsync(request.Id, EmailLinks.TokenFrom(requested), Ct);
+
+        Assert.Equal(AccountDeletionLinkOutcome.Cancelled, outcome);
+        Assert.Null(await h.Service.PendingDueAtAsync(user.Id, Ct));
+        Assert.Equal(Start + TimeSpan.FromDays(3),
+            (await h.Db.AccountDeletionRequests.AsNoTracking().SingleAsync(Ct)).CancelledAt);
+        Assert.Equal(2, h.Emails.Sent.Count);
+        Assert.Equal((user.Email, "Your ApexRacers account deletion was cancelled"), (h.Emails.Last!.To, h.Emails.Last.Subject));
+        Assert.Equal(Start + TimeSpan.FromDays(7), dueAt);
+    }
+
+    [Fact]
+    public async Task The_link_works_until_just_before_due_at_and_is_refused_from_due_at_on()
+    {
+        await using var h = await HarnessAsync();
+        var early = await h.UserAsync("just-in-time");
+        var late = await h.UserAsync("too-slow");
+        var earlyLink = await h.RequestAndReadLinkAsync(early);
+        var lateLink = await h.RequestAndReadLinkAsync(late);
+
+        h.Clock.Advance(TimeSpan.FromDays(7) - TimeSpan.FromSeconds(1));
+        Assert.Equal(AccountDeletionLinkOutcome.Cancelled, await h.Service.CancelByLinkAsync(earlyLink.RequestId, earlyLink.Token, Ct));
+
+        h.Clock.Advance(TimeSpan.FromSeconds(1));
+        h.Emails.Clear();
+        Assert.Equal(AccountDeletionLinkOutcome.Expired, await h.Service.CancelByLinkAsync(lateLink.RequestId, lateLink.Token, Ct));
+
+        Assert.NotNull(await h.Service.PendingDueAtAsync(late.Id, Ct));
+        Assert.Empty(h.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task A_link_for_a_request_cancelled_by_sign_in_reports_it_cancelled_and_sends_no_second_email()
+    {
+        await using var h = await HarnessAsync();
+        var user = await h.UserAsync("signed-in-instead");
+        var link = await h.RequestAndReadLinkAsync(user);
+
+        await h.Service.CancelAsync(user.Id, Ct);
+        Assert.Equal("Your ApexRacers account deletion was cancelled", Assert.Single(h.Emails.Sent).Subject);
+
+        Assert.Equal(AccountDeletionLinkOutcome.AlreadyCancelled, await h.Service.CancelByLinkAsync(link.RequestId, link.Token, Ct));
+        Assert.Equal(AccountDeletionLinkOutcome.AlreadyCancelled, await h.Service.CancelByLinkAsync(link.RequestId, link.Token, Ct));
+        Assert.Single(h.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task A_second_click_on_a_used_link_reports_it_cancelled_and_sends_no_second_email()
+    {
+        await using var h = await HarnessAsync();
+        var user = await h.UserAsync("double-click");
+        var link = await h.RequestAndReadLinkAsync(user);
+
+        Assert.Equal(AccountDeletionLinkOutcome.Cancelled, await h.Service.CancelByLinkAsync(link.RequestId, link.Token, Ct));
+        Assert.Equal(AccountDeletionLinkOutcome.AlreadyCancelled, await h.Service.CancelByLinkAsync(link.RequestId, link.Token, Ct));
+        await h.Service.CancelAsync(user.Id, Ct);
+
+        Assert.Single(h.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task A_link_for_a_request_the_cleanup_pass_has_claimed_is_refused()
+    {
+        await using var h = await HarnessAsync();
+        var user = await h.UserAsync("being-removed");
+        var link = await h.RequestAndReadLinkAsync(user);
+        await h.Db.AccountDeletionRequests.ExecuteUpdateAsync(u => u.SetProperty(r => r.StartedAt, Start), Ct);
+
+        Assert.Equal(AccountDeletionLinkOutcome.AlreadyStarted, await h.Service.CancelByLinkAsync(link.RequestId, link.Token, Ct));
+        Assert.Null((await h.Db.AccountDeletionRequests.AsNoTracking().SingleAsync(Ct)).CancelledAt);
+        Assert.Empty(h.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task A_link_cannot_cancel_another_Users_request()
+    {
+        await using var h = await HarnessAsync();
+        var mine = await h.RequestAndReadLinkAsync(await h.UserAsync("mine"));
+        var other = await h.UserAsync("theirs");
+        var theirs = await h.RequestAndReadLinkAsync(other);
+
+        Assert.Equal(AccountDeletionLinkOutcome.Invalid, await h.Service.CancelByLinkAsync(theirs.RequestId, mine.Token, Ct));
+        Assert.Equal(AccountDeletionLinkOutcome.Invalid, await h.Service.CancelByLinkAsync(mine.RequestId, theirs.Token, Ct));
+
+        Assert.NotNull(await h.Service.PendingDueAtAsync(other.Id, Ct));
+        Assert.All(await h.Db.AccountDeletionRequests.AsNoTracking().ToListAsync(Ct), r => Assert.Null(r.CancelledAt));
+        Assert.Empty(h.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task A_link_from_an_earlier_request_cannot_cancel_a_later_one()
+    {
+        await using var h = await HarnessAsync();
+        var user = await h.UserAsync("asked-twice");
+        var first = await h.RequestAndReadLinkAsync(user);
+        await h.Service.CancelAsync(user.Id, Ct);
+        var second = await h.RequestAndReadLinkAsync(user);
+
+        Assert.Equal(AccountDeletionLinkOutcome.Invalid, await h.Service.CancelByLinkAsync(second.RequestId, first.Token, Ct));
+        Assert.Equal(AccountDeletionLinkOutcome.AlreadyCancelled, await h.Service.CancelByLinkAsync(first.RequestId, first.Token, Ct));
+        Assert.NotNull(await h.Service.PendingDueAtAsync(user.Id, Ct));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-token")]
+    public async Task A_missing_or_garbled_token_is_refused(string? token)
+    {
+        await using var h = await HarnessAsync();
+        var user = await h.UserAsync("garbled");
+        var link = await h.RequestAndReadLinkAsync(user);
+
+        Assert.Equal(AccountDeletionLinkOutcome.Invalid, await h.Service.CancelByLinkAsync(link.RequestId, token, Ct));
+        Assert.Equal(AccountDeletionLinkOutcome.Invalid, await h.Service.CancelByLinkAsync(Guid.NewGuid(), link.Token, Ct));
+        Assert.NotNull(await h.Service.PendingDueAtAsync(user.Id, Ct));
+    }
+
+    [Fact]
+    public async Task A_password_reset_ends_the_link_as_the_email_says_but_signing_in_still_cancels()
+    {
+        await using var h = await HarnessAsync();
+        var user = await h.UserAsync("reset-meanwhile");
+        var link = await h.RequestAndReadLinkAsync(user);
+        // UserManager.ResetPasswordAsync rotates the security stamp, as every Identity credential change does.
+        Assert.True((await h.Users.UpdateSecurityStampAsync(user)).Succeeded);
+
+        Assert.Equal(AccountDeletionLinkOutcome.Invalid, await h.Service.CancelByLinkAsync(link.RequestId, link.Token, Ct));
+        Assert.NotNull(await h.Service.PendingDueAtAsync(user.Id, Ct));
+
+        await h.Service.CancelAsync(user.Id, Ct);
+        Assert.Null(await h.Service.PendingDueAtAsync(user.Id, Ct));
+    }
+
+    [Fact]
+    public async Task A_link_whose_account_has_been_removed_is_refused()
+    {
+        await using var h = await HarnessAsync();
+        var user = await h.UserAsync("already-gone");
+        var link = await h.RequestAndReadLinkAsync(user);
+        h.Clock.Advance(TimeSpan.FromDays(7));
+        Assert.Equal(1, await h.RemoveDueAsync());
+
+        Assert.Equal(AccountDeletionLinkOutcome.Invalid, await h.Service.CancelByLinkAsync(link.RequestId, link.Token, Ct));
+        Assert.Empty(h.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task Cancelling_through_sign_in_sends_one_cancellation_email_and_nothing_when_nothing_is_pending()
+    {
+        await using var h = await HarnessAsync();
+        var user = await h.UserAsync("sign-in-cancel");
+        await h.UserAsync("never-pending");
+        await h.RequestAndReadLinkAsync(user);
+
+        await h.Service.CancelAsync(user.Id, Ct);
+        await h.Service.CancelAsync(user.Id, Ct);
+
+        var cancelled = Assert.Single(h.Emails.Sent);
+        Assert.Equal((user.Email, "Your ApexRacers account deletion was cancelled"), (cancelled.To, cancelled.Subject));
+        Assert.Contains("https://test.apexracers.gg/login", cancelled.TextBody);
+    }
+
+    private static string LinkIn(Api.Services.Email.OutboundEmail email) =>
+        email.TextBody.Split((char[])['\n', ' '], StringSplitOptions.RemoveEmptyEntries)
+            .Single(word => word.StartsWith("https://test.apexracers.gg/cancel-deletion", StringComparison.Ordinal));
 
     [Fact]
     public async Task A_cancelled_request_ends_Pending_Deletion_and_is_never_acted_on()
@@ -304,7 +494,58 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
         CreatedAt = Start, LastSeenAt = Start, ExpiresAt = Start.AddDays(90),
     };
 
-    private async Task<Harness> HarnessAsync()
+    [Fact]
+    public async Task A_link_whose_request_is_removed_between_the_token_check_and_the_cancel_reports_it_carried_out()
+    {
+        var removal = new RequestRemovedBeforeCancel();
+        await using var h = await HarnessAsync(removal);
+        var user = await h.UserAsync("removed-mid-click");
+        var link = await h.RequestAndReadLinkAsync(user);
+
+        var outcome = await h.Service.CancelByLinkAsync(link.RequestId, link.Token, Ct);
+
+        Assert.True(removal.Fired, "The cancelling update never ran, so the race was not exercised.");
+        Assert.Equal(AccountDeletionLinkOutcome.AlreadyStarted, outcome);
+        Assert.Empty(h.Emails.Sent);
+    }
+
+    [Fact]
+    public void The_cancel_token_outlives_the_grace_period_so_a_late_link_reads_as_expired()
+    {
+        // Identity's token provider reads the wall clock, not the service's TimeProvider, so the
+        // harness clock can't age a token: the margin is pinned here instead.
+        var options = new AccountDeletionCancelTokenProviderOptions();
+
+        Assert.True(options.TokenLifespan > AccountDeletionService.GracePeriod);
+        Assert.Equal(AccountDeletionCancelTokenProvider.ProviderName, options.Name);
+    }
+
+    /// <summary>
+    /// Deletes the request just before the first update that would cancel it executes, as the
+    /// cleanup pass removing the account at that moment would.
+    /// </summary>
+    private sealed class RequestRemovedBeforeCancel : DbCommandInterceptor
+    {
+        public bool Fired { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!Fired && command.CommandText.Contains("UPDATE identity.\"AccountDeletionRequests\"", StringComparison.Ordinal)
+                && command.CommandText.Contains("\"CancelledAt\"", StringComparison.Ordinal))
+            {
+                Fired = true;
+                await using var delete = command.Connection!.CreateCommand();
+                delete.Transaction = command.Transaction;
+                delete.CommandText = "DELETE FROM identity.\"AccountDeletionRequests\"";
+                await delete.ExecuteNonQueryAsync(cancellationToken);
+            }
+            return result;
+        }
+    }
+
+    private async Task<Harness> HarnessAsync(params IInterceptor[] interceptors)
     {
         var options = await postgres.CreateOptionsAsync(Ct);
         await using (var setup = new AppDbContext(options))
@@ -312,9 +553,13 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
             await setup.Database.EnsureDeletedAsync(Ct);
             await setup.Database.MigrateAsync(Ct);
         }
+        if (interceptors.Length > 0)
+            options = postgres.WithInterceptors(options, interceptors);
 
         var services = new ServiceCollection();
         services.AddLogging();
+        // The cancel-link token is a Data Protection token, as the other emailed links are.
+        services.AddDataProtection();
         services.AddScoped(_ => new AppDbContext(options, new IRacingDataScope(DataProvenance.Demo)));
         services.AddIdentityCore<ApplicationUser>(o =>
         {
@@ -325,7 +570,8 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
             o.User.RequireUniqueEmail = true;
         })
         .AddRoles<IdentityRole<Guid>>()
-        .AddEntityFrameworkStores<AppDbContext>();
+        .AddEntityFrameworkStores<AppDbContext>()
+        .AddAccountDeletionCancelTokens();
         var provider = services.BuildServiceProvider();
         var scope = provider.CreateAsyncScope();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
@@ -337,9 +583,16 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
         var tokens = new RefreshTokenStore(db, clock, NullLogger<RefreshTokenStore>.Instance);
         var devices = new KnownDeviceStore(db, clock, SignInThrottle.Defaults);
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        return new Harness(provider, scope, db, users, clock, tokens,
-            new AccountDeletionService(db, users, tokens, devices, clock));
+        var emails = new FakeEmailSender();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["APP_BASE_URL"] = "https://test.apexracers.gg/" })
+            .Build();
+        return new Harness(provider, scope, db, users, clock, tokens, emails,
+            new AccountDeletionService(db, users, tokens, devices, new ImmediateEmailQueue(emails), config, clock));
     }
+
+    /// <summary>The request and token a delivered cancel link carries.</summary>
+    private sealed record CancelLink(Guid RequestId, string Token);
 
     private sealed record Harness(
         ServiceProvider Provider,
@@ -348,8 +601,21 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
         UserManager<ApplicationUser> Users,
         SettableClock Clock,
         RefreshTokenStore Tokens,
+        FakeEmailSender Emails,
         AccountDeletionService Service) : IAsyncDisposable
     {
+        /// <summary>Requests deletion, reads the link out of the email it sent, then forgets the
+        /// email so a test can count only what follows.</summary>
+        public async Task<CancelLink> RequestAndReadLinkAsync(ApplicationUser user)
+        {
+            Emails.Clear();
+            await Service.RequestAsync(user.Id, Password, user.Email, Ct);
+            var email = Assert.Single(Emails.Sent);
+            Emails.Clear();
+            return new CancelLink(
+                Guid.Parse(EmailLinks.QueryValueFrom(email, "request")), EmailLinks.TokenFrom(email));
+        }
+
         public async Task<ApplicationUser> UserAsync(string name, string role = "Standard")
         {
             var user = new ApplicationUser

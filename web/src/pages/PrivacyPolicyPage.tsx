@@ -116,13 +116,14 @@ export default function PrivacyPolicyPage() {
         <p className={`${body} mt-3`}>
           A deletion request takes effect straight away: every session on every device is signed
           out, and nothing more is done with your data. For the next 7 days your account can still
-          be recovered. Signing in during that time offers only to cancel the deletion, and
-          cancelling keeps your account exactly as it was. When the 7 days end, we delete your
-          account and everything attached to it, except the pseudonymous records described below:
-          your profile, your linked customer ID, your uploaded laps, the rivals you follow, your
-          percentile and recommendation results, your sign-in sessions, the browsers recognised for
-          your account, and your sign-in security records. Your email address can then be used to
-          register a new account, and nothing from the old one carries over.
+          be recovered. We email you a link that cancels the deletion, which works until the 7 days
+          end, and signing in during that time offers only to cancel it. Cancelling either way keeps
+          your account exactly as it was, and we email you to confirm it. When the 7 days end, we
+          delete your account and everything attached to it, except the pseudonymous records
+          described below: your profile, your linked customer ID, your uploaded laps, the rivals you
+          follow, your percentile and recommendation results, your sign-in sessions, the browsers
+          recognised for your account, and your sign-in security records. Your email address can
+          then be used to register a new account, and nothing from the old one carries over.
         </p>
         <p className={`${body} mt-3`}>
           Some information is not attached to your account, so deleting it does not remove it:

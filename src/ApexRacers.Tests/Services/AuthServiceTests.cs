@@ -48,7 +48,8 @@ public class AuthServiceTests(PostgreSqlFixture postgres)
         })
         .AddRoles<IdentityRole<Guid>>()
         .AddEntityFrameworkStores<AppDbContext>()
-        .AddDefaultTokenProviders();
+        .AddDefaultTokenProviders()
+        .AddAccountDeletionCancelTokens();
         // Registered after Identity so it replaces the default, letting a test observe how much
         // password work a request actually does.
         if (passwordHasher is not null)
@@ -89,7 +90,7 @@ public class AuthServiceTests(PostgreSqlFixture postgres)
             userManager, config, jwt, refreshTokens, sender,
             new SignInProtection(userManager, db, config, throttle, devices, new ImmediateEmailQueue(sender), NullLogger<SignInProtection>.Instance),
             devices, new DriverAuthorityStore(db, timeProvider ?? TimeProvider.System),
-            new AccountDeletionService(db, userManager, refreshTokens, devices, timeProvider ?? TimeProvider.System));
+            new AccountDeletionService(db, userManager, refreshTokens, devices, new ImmediateEmailQueue(sender), config, timeProvider ?? TimeProvider.System));
     }
 
     /// <summary>

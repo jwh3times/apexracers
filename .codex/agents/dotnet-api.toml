@@ -208,6 +208,13 @@ full account takeover from nothing but an email address (GHSA-qmqp-gxpr-867g). T
 response is the same generic acknowledgement in every environment and whether or not the account
 exists.
 
+The account-deletion cancel link's token (#633) follows the same rule, though it is not single-use:
+`AccountDeletionCancelTokenProvider` binds it to the User, their security stamp and one deletion
+request, and gives it the grace period plus a day instead of the default providers' one-day lifespan
+(`AccountDeletionService.CancelByLinkAsync` refuses it from the request's due-at on). Register any
+token that must outlive that day as its own provider, as `AddAccountDeletionCancelTokens()` does,
+rather than lengthening `DataProtectionTokenProviderOptions` for every link.
+
 To exercise a link-bearing flow without an email provider, set `DEV_MAIL_DROP_PATH` and read the
 `FileDropEmailSender` output — `EmailDelivery.Select` throws on startup if that variable is set
 outside Development. Service tests read tokens the same way, out of `FakeEmailSender` via

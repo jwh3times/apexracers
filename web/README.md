@@ -87,10 +87,11 @@ display expiry, withdrawal, resumption and useful Demo behavior. CI runs them af
 Read the [browser validity record](../docs/research/driver-browser-validity.md) for topology,
 commands and limits; these cases do not certify Live authorization or deployed backup expiry.
 
-**Accessibility audits:** `web/e2e/a11y.spec.ts` runs WCAG 2.1 A/AA axe-core checks across 7 public
-pages and 7 authenticated pages, plus the Settings account-deletion dialog and the Pending Deletion
-sign-in state (a throwaway account requests its deletion, then cancels it), and asserts zero
-violations. The shared helper
+**Accessibility audits:** `web/e2e/a11y.spec.ts` runs WCAG 2.1 A/AA axe-core checks across 8 public
+pages and 7 authenticated pages, plus the Settings account-deletion dialog, the Pending Deletion
+sign-in state (a throwaway account requests its deletion, then cancels it) and every state of the
+emailed cancel-link page `/cancel-deletion` (another throwaway account follows the link it is
+emailed), and asserts zero violations. The shared helper
 `web/e2e/helpers/a11y.ts` exports `auditA11y(page, opts?)` (runs `@axe-core/playwright` against the
 `wcag2a`/`wcag2aa` tagset), `formatViolations(violations)` (human-readable summary for test
 failure output) and `gotoAndSettle(page, path)` (waits for the route to render before an audit).
@@ -131,7 +132,7 @@ e2e/
     db.ts             ← runSql() — psql / docker-compose SQL runner
     mail.ts           ← waitForEmail(), waitForEmailedLink(), waitForEmailedToken() — Development mail drop reader
     users.ts          ← registerNewUser(), confirmEmail(), login(), logout() test-user helpers
-  a11y.spec.ts        ← WCAG 2.1 A/AA audits: 7 public + 7 authed pages, account deletion (axe-core)
+  a11y.spec.ts        ← WCAG 2.1 A/AA audits: 8 public + 7 authed pages, account deletion (axe-core)
   a11y-gated.spec.ts  ← axe audits of every iRacing-gated route under iracing-demo (E2E_DEMO=1)
   account-reauth.spec.ts ← current-password re-authentication for iRacing identity and email changes
   admin.spec.ts       ← provisions an Admin and axe-audits /admin

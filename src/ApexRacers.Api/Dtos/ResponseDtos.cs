@@ -134,6 +134,14 @@ public record PendingDeletionDto(string Code, string Message, DateTimeOffset Del
 /// unless it is cancelled first.</summary>
 public record AccountDeletionRequestedDto(DateTimeOffset DeletionDueAt);
 
+/// <summary>What following an emailed cancel link did: <c>cancelled</c>, <c>alreadyCancelled</c>,
+/// <c>alreadyStarted</c>, <c>expired</c> or <c>invalid</c>.</summary>
+public record AccountDeletionLinkResultDto(string Outcome)
+{
+    public static AccountDeletionLinkResultDto From(Services.AccountDeletionLinkOutcome outcome) =>
+        new(System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(outcome.ToString()));
+}
+
 public record AdminUserDto(Guid UserId, string Email, string DisplayName, string Role);
 
 public record FeatureFlagDto(

@@ -128,7 +128,8 @@ function DeleteAccountDialog({
           <>
             <p id="delete-account-summary" className="font-body-sm text-body-sm text-on-surface">
               Your account is scheduled for deletion on {deletionDateLabel(dueAt)}. Every session
-              has been signed out. Until then, signing in offers only to cancel the deletion.
+              has been signed out. We&apos;ve emailed you a link that cancels the deletion, and
+              until then signing in offers only to cancel it.
             </p>
             <button
               ref={done}

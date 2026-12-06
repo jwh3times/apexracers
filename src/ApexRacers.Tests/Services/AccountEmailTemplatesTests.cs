@@ -42,6 +42,43 @@ public class AccountEmailTemplatesTests
     }
 
     [Fact]
+    public void AccountDeletionRequested_StatesTheDueTimeAndCarriesTheCancelLink()
+    {
+        const string cancelUrl = "https://apexracers.gg/cancel-deletion?request=r1&token=abc%2B1";
+        var email = AccountEmailTemplates.AccountDeletionRequested(
+            "leaving@example.com", new DateTimeOffset(2026, 12, 13, 9, 5, 0, TimeSpan.FromHours(2)), cancelUrl);
+
+        Assert.Equal("leaving@example.com", email.To);
+        Assert.Equal("Your ApexRacers account is scheduled for deletion", email.Subject);
+        // The due time is stated in UTC, whatever offset it arrived in, so the reader isn't left to
+        // guess which time zone the deadline is in.
+        foreach (var body in new[] { email.HtmlBody, email.TextBody })
+        {
+            Assert.Contains("13 December 2026 at 07:05 UTC", body);
+            Assert.Contains(cancelUrl, body);
+            // The token is bound to the security stamp, so a reset voids it; the email says so.
+            Assert.Contains("A password reset ends this link", body);
+        }
+        Assert.Contains("Keep my account", email.HtmlBody);
+    }
+
+    [Fact]
+    public void AccountDeletionCancelled_SaysTheAccountStaysAndPointsAtSignIn()
+    {
+        var email = AccountEmailTemplates.AccountDeletionCancelled(
+            "staying@example.com", "https://apexracers.gg/login");
+
+        Assert.Equal("staying@example.com", email.To);
+        Assert.Equal("Your ApexRacers account deletion was cancelled", email.Subject);
+        foreach (var body in new[] { email.HtmlBody, email.TextBody })
+        {
+            Assert.Contains("https://apexracers.gg/login", body);
+            Assert.Contains("stays exactly as it was", body);
+            Assert.Contains("reset your password", body, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
     public void EmailChangeNotice_HtmlEncodesTheRequestedAddress()
     {
         var email = AccountEmailTemplates.EmailChangeNotice(

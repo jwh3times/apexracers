@@ -337,6 +337,21 @@ describe('api', () => {
     });
   });
 
+  describe('cancelAccountDeletionByLink', () => {
+    it('calls POST /api/auth/cancel-deletion-link with the request and token from the link', async () => {
+      mockFetchOk({ outcome: 'cancelled' });
+      const result = await api.cancelAccountDeletionByLink('r1', 'tok+1');
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/auth/cancel-deletion-link',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ requestId: 'r1', token: 'tok+1' }),
+        })
+      );
+      expect(result.outcome).toBe('cancelled');
+    });
+  });
+
   describe('requestAccountDeletion', () => {
     it('calls POST /api/auth/request-deletion with the password and the typed email', async () => {
       mockFetchOk({ deletionDueAt: '2026-12-13T09:30:00Z' });

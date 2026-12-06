@@ -16,13 +16,16 @@ public static class EmailLinks
     private static readonly Regex LinkPattern = new(@"https?://\S+?\?[^\s""'<>]+", RegexOptions.Compiled);
 
     /// <summary>Returns the <c>token</c> query value from the first link in the email's text body.</summary>
-    public static string TokenFrom(OutboundEmail email)
+    public static string TokenFrom(OutboundEmail email) => QueryValueFrom(email, "token");
+
+    /// <summary>Returns the named query value from the first link in the email's text body.</summary>
+    public static string QueryValueFrom(OutboundEmail email, string name)
     {
         var match = LinkPattern.Match(email.TextBody);
         Assert.True(match.Success, $"No link with a query string found in the '{email.Subject}' email body.");
 
-        var token = HttpUtility.ParseQueryString(new Uri(match.Value).Query)["token"];
-        Assert.False(string.IsNullOrEmpty(token), $"The '{email.Subject}' link carried no token: {match.Value}");
-        return token!;
+        var value = HttpUtility.ParseQueryString(new Uri(match.Value).Query)[name];
+        Assert.False(string.IsNullOrEmpty(value), $"The '{email.Subject}' link carried no {name}: {match.Value}");
+        return value!;
     }
 }
