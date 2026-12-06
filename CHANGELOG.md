@@ -15,6 +15,22 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.1.1] - 2026-12-06
+
+### Changed
+
+- Contributor docs: the react-frontend agent's testing rules and `web/README.md` record two lessons
+  from the self-service account deletion work (#632).
+  - A new test that references an `api` method directly trips Oxlint's `unbound-method` rule, which
+    is switched off only for a fixed list of older test files. The test spies on the method with a
+    typed `vi.spyOn` in `beforeEach` instead of joining that list.
+  - The visual-baseline refresh dispatch rewrites only a baseline that fails the 2% comparison, so a
+    smaller deliberate change, such as a footer date, leaves the committed image as it was.
+  - The accessibility audit's description now includes the account deletion dialog and the Pending
+    Deletion sign-in.
+
+  No product behavior changes.
+
 ## [16.1.0] - 2026-12-06
 
 ### Added
@@ -2792,7 +2808,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.1.0...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.1.1...HEAD
+[16.1.1]: https://github.com/jwh3times/apexracers/compare/v16.1.0...v16.1.1
 [16.1.0]: https://github.com/jwh3times/apexracers/compare/v16.0.74...v16.1.0
 [16.0.74]: https://github.com/jwh3times/apexracers/compare/v16.0.73...v16.0.74
 [16.0.73]: https://github.com/jwh3times/apexracers/compare/v16.0.72...v16.0.73
