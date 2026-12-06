@@ -216,7 +216,7 @@ export default function PrivacyPolicyPage() {
       </section>
 
       <p className="font-body-sm text-body-sm text-on-surface-variant mt-12">
-        Last updated: November 2026
+        Last updated: December 2026
       </p>
     </main>
   );
