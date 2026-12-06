@@ -115,7 +115,9 @@ stable public pages (`/`, `/login`, `/terms`, `/privacy`). It is **CI-only**
 (`test.skip(!process.env.CI)`) — the committed baselines under `e2e/visual.spec.ts-snapshots/` are
 Linux/Chromium PNGs, and screenshot defaults (animations off, caret hidden, 2% pixel tolerance) live
 in `playwright.config.ts`. Refresh them by running `e2e.yml` via `workflow_dispatch` with
-`update_snapshots=true`, downloading the `visual-baselines` artifact, and committing it.
+`update_snapshots=true`, downloading the `visual-baselines` artifact, and committing it. The
+dispatch rewrites only a baseline that fails the 2% comparison, so a smaller deliberate change
+(a footer date) stays green and leaves the committed PNG as it was.
 
 ## Project structure
 
@@ -129,7 +131,7 @@ e2e/
     db.ts             ← runSql() — psql / docker-compose SQL runner
     mail.ts           ← waitForEmail(), waitForEmailedLink(), waitForEmailedToken() — Development mail drop reader
     users.ts          ← registerNewUser(), confirmEmail(), login(), logout() test-user helpers
-  a11y.spec.ts        ← WCAG 2.1 A/AA audits: 7 public + 7 authed pages (axe-core)
+  a11y.spec.ts        ← WCAG 2.1 A/AA audits: 7 public + 7 authed pages, account deletion (axe-core)
   a11y-gated.spec.ts  ← axe audits of every iRacing-gated route under iracing-demo (E2E_DEMO=1)
   account-reauth.spec.ts ← current-password re-authentication for iRacing identity and email changes
   admin.spec.ts       ← provisions an Admin and axe-audits /admin
