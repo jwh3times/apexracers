@@ -1,5 +1,6 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import SettingsPage from './SettingsPage';
 import { api, type AuthResult } from '../../services/api';
@@ -52,6 +53,50 @@ describe('SettingsPage', () => {
   it('renders the Account Settings heading', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: /account settings/i })).toBeInTheDocument();
+  });
+
+  it('offers Delete account only to a signed-in User', () => {
+    renderPage();
+    expect(screen.queryByRole('button', { name: /delete account…/i })).not.toBeInTheDocument();
+  });
+
+  it('confirms deletion against the signed-in email and signs out through the session', async () => {
+    const user = userEvent.setup();
+    mockUser = {
+      token: 'tok',
+      userId: 'u1',
+      displayName: 'Leaving',
+      email: 'leaving@example.com',
+      iRacingCustomerId: null,
+      role: 'Standard',
+    };
+    vi.mocked(api.requestAccountDeletion).mockResolvedValue({
+      deletionDueAt: '2026-12-13T12:00:00Z',
+    });
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Delete Account' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /delete account…/i }));
+    await user.type(
+      within(screen.getByRole('dialog')).getByLabelText(/current password/i),
+      'Pass1234'
+    );
+    await user.type(
+      screen.getByLabelText('Type leaving@example.com to confirm'),
+      'leaving@example.com'
+    );
+    await user.click(screen.getByRole('button', { name: /^delete account$/i }));
+    await user.click(await screen.findByRole('button', { name: /sign out/i }));
+
+    expect(vi.mocked(api.requestAccountDeletion)).toHaveBeenCalledWith(
+      'Pass1234',
+      'leaving@example.com'
+    );
+    expect(mockLogout).toHaveBeenCalledOnce();
   });
 
   it('shows empty display name field when no user is logged in', () => {

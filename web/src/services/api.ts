@@ -15,6 +15,11 @@ export interface MessageResult {
   message: string;
 }
 
+/** POST /api/auth/request-deletion — the account is in Pending Deletion until this time (ISO-8601). */
+export interface AccountDeletionRequested {
+  deletionDueAt: string;
+}
+
 export interface ForgotPasswordResult {
   // The only field the API returns. It is the same generic acknowledgement in every environment
   // and whether or not the account exists — the reset token leaves the server solely inside the
@@ -750,7 +755,7 @@ export interface TrackCatalogDetail extends TrackCatalogItem {
 // The request core lives in ./http and the session in ./session — see those modules. Re-exported
 // here so the ~90 existing `from '../services/api'` imports keep working and the error classes
 // have exactly one identity across the app.
-export { ApiError, IRacingNotLinkedError } from './http';
+export { AccountPendingDeletionError, ApiError, IRacingNotLinkedError } from './http';
 export { session } from './session';
 
 const http = createHttpClient({
@@ -838,9 +843,35 @@ export const api = {
     return request(`/api/users/me/recommendations?${qs}`, { signal });
   },
 
-  /** POST /api/auth/login — email + password sign-in, returns JWT */
+  /**
+   * POST /api/auth/login — email + password sign-in, returns JWT. Throws
+   * AccountPendingDeletionError, with no session, when the password is right but the account is in
+   * Pending Deletion.
+   */
   login(email: string, password: string): Promise<AuthResult> {
     return request('/api/auth/login', { method: 'POST', json: { email, password } });
+  },
+
+  /**
+   * POST /api/auth/cancel-deletion — cancels a pending account deletion, authenticated by the
+   * password exactly as `login` is, and signs in.
+   */
+  cancelAccountDeletion(email: string, password: string): Promise<AuthResult> {
+    return request('/api/auth/cancel-deletion', { method: 'POST', json: { email, password } });
+  },
+
+  /**
+   * POST /api/auth/request-deletion — puts the signed-in account into Pending Deletion for seven
+   * days. Needs the current password and the account's email address typed as confirmation.
+   */
+  requestAccountDeletion(
+    currentPassword: string,
+    confirmEmail: string
+  ): Promise<AccountDeletionRequested> {
+    return request('/api/auth/request-deletion', {
+      method: 'POST',
+      json: { currentPassword, confirmEmail },
+    });
   },
 
   /**

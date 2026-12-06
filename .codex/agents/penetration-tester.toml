@@ -162,6 +162,25 @@ mechanism and grants no access by itself — verify that claim along with the ex
   revocation sweeps *every* active token for that User, not just the one presented.
 - Test: does logout return 204 for an unknown token (must not leak whether a token exists)?
 
+**Self-service account deletion and Pending Deletion (#632)**
+
+- `POST /api/auth/request-deletion` — `[Authorize]`; takes `{ currentPassword, confirmEmail }` and
+  returns `{ deletionDueAt }` (seven days out). It refuses a wrong password, a mistyped email, the
+  last Admin and a User holding a Driver grant; on success it revokes every refresh token and forgets
+  every known device.
+- `POST /api/auth/login` — a correct password for an account in Pending Deletion returns `409`
+  `{ code: "ACCOUNT_PENDING_DELETION", message, deletionDueAt }` with `no-store` and no session.
+- `POST /api/auth/cancel-deletion` — no `[Authorize]`; takes the same `{ email, password }` as
+  `login`, through the same sign-in protection, cancels the request and signs in.
+- Test the enumeration claim: against a pending account, a wrong password, a throttled address and an
+  unknown address must each return the same generic `401` as any other sign-in refusal — the `409`
+  only after the password verifies. Repeat against `cancel-deletion`.
+- Test that no session survives the request: after it, refresh with a token held by another client
+  (must be `401`), and call `PUT /api/auth/profile`, `/role` or `/theme` with a still-valid access
+  token (must not return a fresh JWT). Confirm the `409` body and headers carry no token or cookie.
+- Test the refusals: a request from the only Admin, and one from a User with a Driver grant, must
+  both be refused without creating a request.
+
 **JWT claims decoded client-side**
 
 - `decodeJwt()` in `web/src/services/session.ts` decodes without signature verification.

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   createHttpClient,
   humanMessageFor,
+  AccountPendingDeletionError,
   ApiError,
   IRacingNotLinkedError,
   type HttpDeps,
@@ -290,6 +291,89 @@ describe('createHttpClient', () => {
       ]);
 
       await expect(h.client.request('/api/thing')).rejects.toThrow('iRacing account not linked.');
+    });
+
+    it('throws the typed AccountPendingDeletionError, with its due date, for the pending-deletion 409', async () => {
+      const h = harness([
+        response({
+          status: 409,
+          statusText: 'Conflict',
+          body: JSON.stringify({
+            code: 'ACCOUNT_PENDING_DELETION',
+            message: 'This account is scheduled for deletion.',
+            deletionDueAt: '2026-12-13T09:30:00+00:00',
+          }),
+        }),
+      ]);
+
+      const err = await h.client.request('/api/auth/login').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AccountPendingDeletionError);
+      expect((err as AccountPendingDeletionError).message).toBe(
+        'This account is scheduled for deletion.'
+      );
+      expect((err as AccountPendingDeletionError).deletionDueAt).toBe('2026-12-13T09:30:00+00:00');
+    });
+
+    it('falls back to a default pending-deletion message when the body carries none', async () => {
+      const h = harness([
+        response({
+          status: 409,
+          statusText: 'Conflict',
+          body: JSON.stringify({
+            code: 'ACCOUNT_PENDING_DELETION',
+            deletionDueAt: '2026-12-13T09:30:00Z',
+          }),
+        }),
+      ]);
+
+      await expect(h.client.request('/api/auth/login')).rejects.toThrow(
+        'This account is scheduled for deletion.'
+      );
+    });
+
+    it('treats a 409 carrying a due date under another code as an ordinary ApiError', async () => {
+      const h = harness([
+        response({
+          status: 409,
+          statusText: 'Conflict',
+          body: JSON.stringify({ code: 'SOMETHING_ELSE', deletionDueAt: '2026-12-13T09:30:00Z' }),
+        }),
+      ]);
+
+      const err = await h.client.request('/api/auth/login').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).not.toBeInstanceOf(AccountPendingDeletionError);
+    });
+
+    it('treats the pending-deletion code on a status other than 409 as an ordinary ApiError', async () => {
+      const h = harness([
+        response({
+          status: 400,
+          statusText: 'Bad Request',
+          body: JSON.stringify({
+            code: 'ACCOUNT_PENDING_DELETION',
+            deletionDueAt: '2026-12-13T09:30:00Z',
+          }),
+        }),
+      ]);
+
+      const err = await h.client.request('/api/auth/login').catch((e: unknown) => e);
+      expect(err).toMatchObject({ name: 'ApiError', status: 400 });
+      expect(err).not.toBeInstanceOf(AccountPendingDeletionError);
+    });
+
+    it('treats a pending-deletion 409 without a due date as an ordinary ApiError', async () => {
+      const h = harness([
+        response({
+          status: 409,
+          statusText: 'Conflict',
+          body: JSON.stringify({ code: 'ACCOUNT_PENDING_DELETION', message: 'Pending.' }),
+        }),
+      ]);
+
+      const err = await h.client.request('/api/auth/login').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).not.toBeInstanceOf(AccountPendingDeletionError);
     });
 
     it('treats a 409 without the code as an ordinary ApiError', async () => {

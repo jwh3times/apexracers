@@ -132,6 +132,16 @@ rather than being told in the sign-in response, since anyone guessing a password
 learn from it that the address is registered. Password reset behaves the same way: an unknown address
 and an expired link produce identical answers.
 
+A User can delete their own account from Settings, under Delete account, by entering their current
+password and typing the account's email address. The request signs out every session on every
+device at once and puts the account into Pending Deletion (see [`CONTEXT.md`](../CONTEXT.md)) for
+7 days. During that time a correct sign-in issues no session and offers only to cancel the deletion;
+cancelling signs in and leaves the account as it was. Wrong credentials still get the same generic
+refusal as any other failed sign-in, so only the password holder learns that an account is pending.
+When the 7 days end, a background pass removes the account, and its email address can register
+again. The only Admin cannot delete their account, and an account linked to a Driver cannot yet
+delete itself from Settings; the Privacy Policy describes asking by email instead.
+
 The application uses local account authentication with JWT access tokens and rotating
 refresh tokens. Users have one role at a time: `Standard`, `Beta`, `Alpha`, or `Admin`.
 Non-Admin users can choose Standard, Beta, or Alpha in Settings. Beta and Alpha are self-selected

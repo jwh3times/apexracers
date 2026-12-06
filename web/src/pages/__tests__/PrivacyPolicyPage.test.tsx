@@ -29,6 +29,18 @@ describe('PrivacyPolicyPage', () => {
     expect(text).toMatch(/directly from iRacing/);
   });
 
+  it('describes self-service deletion and its 7-day cancel-only window', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/no self-service option/i);
+    expect(text).toMatch(/in Settings, under Delete account/);
+    expect(text).toMatch(/current password and typing\s+your email address/);
+    expect(text).toMatch(/every session on every device is signed\s+out/);
+    expect(text).toMatch(/For the next 7 days your account can still\s+be recovered/);
+    expect(text).toMatch(/offers only to cancel the deletion/);
+    expect(text).toMatch(/can then be used to\s+register a new account/);
+  });
+
   it('states the retention periods that bound what deletion cannot reach', () => {
     const { container } = render(<PrivacyPolicyPage />);
     const text = container.textContent ?? '';

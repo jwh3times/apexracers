@@ -7,7 +7,7 @@ this file, not `web/CLAUDE.md`. Pattern detail stays in the `react-frontend` age
 The typed API client is `web/src/services/api.ts`, built on the HTTP core in
 `web/src/services/http.ts`'s `createHttpClient(...).request<T>(path, init)` (attaches auth headers,
 retries once after silent refresh on 401, maps RFC-7807 errors, throws typed `IRacingNotLinkedError`
-on the `409`). Add endpoints by calling `request` with `{ method, json }` or `{ method, body }`, plus
+and `AccountPendingDeletionError` on their two `409` codes). Add endpoints by calling `request` with `{ method, json }` or `{ method, body }`, plus
 an optional `AbortSignal` for cancellable reads — don't reintroduce per-verb helpers. `api.ts` response
 types must stay in sync with `ResponseDtos.cs`.
 Full frontend patterns (auth/`AuthContext`, 401 interceptor, feature flags, **design-token system +
@@ -54,7 +54,8 @@ Footer); `web/src/App.tsx` is the route list.
   the signed-in User changes).
 - **Utilities** (`web/src/utils/`): import the shared `formatLapTime`, `topShareLabel` /
   `percentileLabel` / `expectedPercentileLabel`, `fieldSizeMessage`, `deriveAlerts`, `breadcrumbs`, `raceWeekNumber` / `raceWeekLabel`, `splitLabel`, `unrepresentedEntriesNote`,
-  `lapEvidenceLabel` / `lapEvidenceDescription` / `isUploadedEvidence`, `seriesWeekPath` — **don't**
+  `lapEvidenceLabel` / `lapEvidenceDescription` / `isUploadedEvidence`, `seriesWeekPath`,
+  `deletionDateLabel` / `DELETION_GRACE_DAYS` (an account's deletion due date and grace period) — **don't**
   re-inline these in pages. `raceWeekNumber(index)` / `raceWeekLabel(index)` convert the zero-based
   Race Week Index the API/router carry into the one-based Race Week Number drivers read (`CONTEXT.md`
   is the canonical definition of both terms); convert only at the display boundary and keep passing

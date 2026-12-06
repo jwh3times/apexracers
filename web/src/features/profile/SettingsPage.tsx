@@ -3,6 +3,7 @@ import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import type { ThemePreference } from '../../context/ThemeContext';
+import DeleteAccountSection from './DeleteAccountSection';
 
 const TIER_DESCRIPTIONS: Record<string, string> = {
   Standard: 'Default access. New features go here once stable.',
@@ -563,6 +564,7 @@ function SettingsForm() {
               )}
             </div>
           )}
+          {connected && <DeleteAccountSection accountEmail={user.email} onSignOut={logout} />}
         </div>
       </div>
     </main>

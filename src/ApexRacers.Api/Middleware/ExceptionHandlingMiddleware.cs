@@ -60,6 +60,21 @@ public class ExceptionHandlingMiddleware(
                 return;
             }
 
+            if (ex is AccountPendingDeletionException pending)
+            {
+                // Reached only after the password was verified, so the distinct shape tells the
+                // account owner nothing a stranger could learn (see AccountPendingDeletionException).
+                context.Response.StatusCode = StatusCodes.Status409Conflict;
+                context.Response.ContentType = "application/json";
+                context.Response.Headers.CacheControl = "no-store";
+                await context.Response.WriteAsync(
+                    JsonSerializer.Serialize(
+                        new PendingDeletionDto(AccountPendingDeletionException.Code, pending.Message, pending.DueAt),
+                        JsonOptions),
+                    context.RequestAborted);
+                return;
+            }
+
             var statusCode = ExceptionStatusMapper.MapStatusCode(ex);
             if (statusCode >= StatusCodes.Status500InternalServerError)
                 logger.LogError("Unhandled exception ({FailureType}).", ex.GetType().Name);

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { formatViolations, auditA11y, gotoAndSettle, type Violation } from './helpers/a11y';
-import { registerNewUser } from './helpers/users';
+import { registerNewUser, TEST_PASSWORD } from './helpers/users';
 
 // Minimal fixture shaped like an axe violation — only the fields formatViolations reads.
 const sampleViolation = {
@@ -68,5 +68,37 @@ test.describe('accessibility: authenticated pages (WCAG 2.1 A/AA)', () => {
       await gotoAndSettle(page, path);
       await auditA11y(page);
     }
+  });
+
+  test('the account deletion dialog and the Pending Deletion sign-in have no violations', async ({
+    page,
+  }) => {
+    // A throwaway account: this really requests its deletion, then cancels it again.
+    const email = await registerNewUser(page);
+    await gotoAndSettle(page, '/settings');
+
+    await page.getByRole('button', { name: 'Delete account…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete your account' });
+    await expect(dialog).toBeVisible();
+    await auditA11y(page);
+
+    await dialog.getByLabel('Current Password').fill(TEST_PASSWORD);
+    await dialog.getByLabel(`Type ${email} to confirm`).fill(email);
+    await dialog.getByRole('button', { name: 'Delete account', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Sign out' })).toBeFocused();
+    await auditA11y(page);
+    await dialog.getByRole('button', { name: 'Sign out' }).click();
+
+    await page.goto('/login');
+    await page.getByLabel('Email Address').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Access Telemetry' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Account scheduled for deletion' })
+    ).toBeVisible();
+    await auditA11y(page);
+
+    await page.getByRole('button', { name: 'Cancel deletion' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
   });
 });

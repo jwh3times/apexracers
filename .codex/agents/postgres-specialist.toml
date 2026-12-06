@@ -114,7 +114,15 @@ no current authority, and scheduled cleanup evidence does not certify restored b
 known devices, and the Data Protection key ring:
 
 `Users`, `Roles`, `UserRoles`, `UserClaims`, `UserLogins`, `UserTokens`, `RoleClaims`, `RefreshTokens`,
-`SignInAddressFailures`, `SignInAccountFailures`, `KnownDevices`, `DataProtectionKeys`
+`SignInAddressFailures`, `SignInAccountFailures`, `KnownDevices`, `DataProtectionKeys`,
+`AccountDeletionRequests`
+
+`AccountDeletionRequests` (issue #632): `Id` (Guid PK), `UserId` (Guid FK → Users, cascade delete —
+the row goes with the User it removes), `RequestedAt`, `DueAt` (indexed; requested + 7 days),
+`Source` (int: SelfService 0, Admin 1), `RequestedByAdminId?` (no FK), `Reason?` and `StuckCause?`
+(`varchar(500)`), `CancelledAt?`, `StartedAt?`, `StuckAt?`. A filtered unique index
+`IX_AccountDeletionRequests_UserId_Open` (`"CancelledAt" IS NULL`) allows one open request per User.
+`StartedAt` is the cleanup pass's claim, set by a conditional update; cancel requires it null.
 
 `DataProtectionKeys` (issue #527): the framework's `DataProtectionKey` entity (`Id` int identity PK,
 `FriendlyName`, `Xml`), mapped through `AppDbContext : IDataProtectionKeyContext`. It holds the key

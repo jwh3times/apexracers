@@ -85,6 +85,25 @@ public class ExceptionHandlingMiddlewareTests
     }
 
     [Fact]
+    public async Task AccountPendingDeletion_WritesTyped409WithTheDueDateAndNoSession()
+    {
+        var logger = new FakeLogger<ExceptionHandlingMiddleware>();
+        var dueAt = new DateTimeOffset(2026, 12, 13, 9, 30, 0, TimeSpan.Zero);
+        var (status, contentType, body) = await InvokeWith(new AccountPendingDeletionException(dueAt), logger);
+
+        Assert.Equal(409, status);
+        Assert.StartsWith("application/json", contentType);
+        Assert.Equal(["code", "message", "deletionDueAt"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal("ACCOUNT_PENDING_DELETION", body.GetProperty("code").GetString());
+        Assert.Equal(
+            "This account is scheduled for deletion on 13 December 2026 (UTC). " +
+            "You can't sign in while deletion is pending, but you can still cancel it.",
+            body.GetProperty("message").GetString());
+        Assert.Equal(dueAt, body.GetProperty("deletionDueAt").GetDateTimeOffset());
+        Assert.DoesNotContain(logger.Entries, e => e.Level >= LogLevel.Warning);
+    }
+
+    [Fact]
     public async Task ClaimedIdentityConflict_WritesActionableNonDisclosingProblemDetails()
     {
         var (status, contentType, body) = await InvokeWith(new ClaimedIdentityConflictException());
