@@ -1,10 +1,27 @@
 using System.Data.Common;
+using ApexRacers.Api.Services.Email;
 using ApexRacers.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace ApexRacers.Api.Services;
+
+/// <summary>What following an emailed cancel link did (#633).</summary>
+public enum AccountDeletionLinkOutcome
+{
+    /// <summary>The request was pending, and is now cancelled.</summary>
+    Cancelled,
+    /// <summary>The request had already been cancelled, by this link or by signing in.</summary>
+    AlreadyCancelled,
+    /// <summary>The cleanup pass has claimed the request, so the account is being deleted.</summary>
+    AlreadyStarted,
+    /// <summary>The request's due-at has passed, so the grace period is over.</summary>
+    Expired,
+    /// <summary>The link names no request, or its token isn't that request's. Also what a link
+    /// gets once the account has been removed, since the request goes with it.</summary>
+    Invalid,
+}
 
 /// <summary>
 /// Owns the account-deletion lifecycle (#593, ADR 0010): a request puts the account into
@@ -27,12 +44,19 @@ namespace ApexRacers.Api.Services;
 /// with a conditional update before removal, and cancelling requires an unclaimed request, so a
 /// cancel and the cleanup pass cannot both win. A removal PostgreSQL refuses rolls back, releases
 /// the claim and marks the request stuck; it is retried on the next pass.</para>
+/// <para>A request emails its owner a link that cancels it until it is due (#633), made by
+/// <see cref="AccountDeletionCancelTokenProvider"/>. Whichever way a request is cancelled, the
+/// owner gets one email saying so: it is sent only by the conditional update that actually
+/// cancelled the request. Both go through the outbound queue, so a mail outage can't fail or
+/// undo the request or the cancellation.</para>
 /// </remarks>
 public class AccountDeletionService(
     AppDbContext db,
     UserManager<ApplicationUser> userManager,
     RefreshTokenStore refreshTokens,
     KnownDeviceStore knownDevices,
+    IOutboundEmailQueue emailQueue,
+    IConfiguration config,
     TimeProvider timeProvider)
 {
     /// <summary>How long a request stays cancellable before the account is removed.</summary>
@@ -51,12 +75,15 @@ public class AccountDeletionService(
 
     private DateTimeOffset Now => timeProvider.GetUtcNow();
 
+    private string BaseUrl => config["APP_BASE_URL"]?.TrimEnd('/') ?? "https://apexracers.gg";
+
     /// <summary>
     /// The User's own request: re-authenticates with <paramref name="currentPassword"/>, checks the
     /// typed <paramref name="confirmEmail"/> against the account's address, refuses the last Admin
     /// and a User holding a Driver grant, then puts the account into Pending Deletion and signs out
     /// every session. Repeating a request for an account already pending changes nothing and
-    /// returns its existing due date.
+    /// returns its existing due date. A new request emails the owner a link that cancels it; a
+    /// repeated one sends nothing.
     /// </summary>
     /// <returns>When the account will be deleted.</returns>
     public async Task<DateTimeOffset> RequestAsync(
@@ -73,6 +100,8 @@ public class AccountDeletionService(
             throw new InvalidOperationException(EmailMismatch);
 
         DateTimeOffset dueAt;
+        var requestId = Guid.NewGuid();
+        string cancelToken;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             if (db.Database.IsNpgsql())
@@ -87,11 +116,16 @@ public class AccountDeletionService(
             if (await db.DriverAuthorizationGrants.AnyAsync(g => g.UserId == userId, ct))
                 throw new InvalidOperationException(HoldsDriverGrant);
 
+            // Made before anything is recorded, so a key-ring failure leaves no request behind
+            // whose owner never got a link.
+            cancelToken = await userManager.GenerateUserTokenAsync(
+                user, AccountDeletionCancelTokenProvider.ProviderName, AccountDeletionCancelTokenProvider.Purpose(requestId));
+
             var now = Now;
             dueAt = now + GracePeriod;
             db.AccountDeletionRequests.Add(new()
             {
-                Id = Guid.NewGuid(),
+                Id = requestId,
                 UserId = userId,
                 RequestedAt = now,
                 DueAt = dueAt,
@@ -100,6 +134,12 @@ public class AccountDeletionService(
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
+
+        // Queued as soon as the request is recorded: a repeated request sends nothing, so a failure
+        // below must not come first and leave the owner without a link. Like every account link,
+        // the token leaves the server only inside the email.
+        var cancelUrl = $"{BaseUrl}/cancel-deletion?request={requestId:D}&token={Uri.EscapeDataString(cancelToken)}";
+        emailQueue.Enqueue(AccountEmailTemplates.AccountDeletionRequested(user.Email!, dueAt, cancelUrl));
 
         // As a password change does. Refresh is refused for a pending account anyway, so a failure
         // here cannot leave a working session behind; the access token keeps its 15-minute expiry.
@@ -115,16 +155,68 @@ public class AccountDeletionService(
         OpenRequests(userId).Select(r => (DateTimeOffset?)r.DueAt).SingleOrDefaultAsync(ct);
 
     /// <summary>
-    /// Cancels the User's pending request, so the account works normally again. Does nothing when no
-    /// request is pending. Refused once the cleanup pass has claimed the request.
+    /// Cancels the User's pending request, so the account works normally again, and emails the
+    /// owner that it was cancelled. Does nothing when no request is pending. Refused once the
+    /// cleanup pass has claimed the request.
     /// </summary>
     public async Task CancelAsync(Guid userId, CancellationToken ct = default)
     {
         var now = Now;
         var cancelled = await OpenRequests(userId).Where(r => r.StartedAt == null)
             .ExecuteUpdateAsync(u => u.SetProperty(r => r.CancelledAt, now), ct);
-        if (cancelled == 0 && await OpenRequests(userId).AnyAsync(ct))
+        if (cancelled > 0)
+            await NotifyCancelledAsync(userId, ct);
+        else if (await OpenRequests(userId).AnyAsync(ct))
             throw new InvalidOperationException(AlreadyStarted);
+    }
+
+    /// <summary>
+    /// Follows an emailed cancel link: cancels request <paramref name="requestId"/> when
+    /// <paramref name="token"/> is that request's token and the request is still pending and not
+    /// yet due, then emails the owner that it was cancelled. Says nothing about a request until its
+    /// token has checked out, so a guessed or altered link learns only
+    /// <see cref="AccountDeletionLinkOutcome.Invalid"/>.
+    /// </summary>
+    public async Task<AccountDeletionLinkOutcome> CancelByLinkAsync(
+        Guid requestId, string? token, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(token))
+            return AccountDeletionLinkOutcome.Invalid;
+
+        var owner = await db.AccountDeletionRequests.AsNoTracking()
+            .Where(r => r.Id == requestId).Select(r => (Guid?)r.UserId).SingleOrDefaultAsync(ct);
+        var user = owner is { } userId ? await userManager.FindByIdAsync(userId.ToString()) : null;
+        if (user is null || !await userManager.VerifyUserTokenAsync(
+                user, AccountDeletionCancelTokenProvider.ProviderName, AccountDeletionCancelTokenProvider.Purpose(requestId), token))
+            return AccountDeletionLinkOutcome.Invalid;
+
+        var now = Now;
+        var cancelled = await db.AccountDeletionRequests
+            .Where(r => r.Id == requestId && r.CancelledAt == null && r.StartedAt == null && r.DueAt > now)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.CancelledAt, now), ct);
+        if (cancelled > 0)
+        {
+            await NotifyCancelledAsync(user.Id, ct);
+            return AccountDeletionLinkOutcome.Cancelled;
+        }
+
+        var state = await db.AccountDeletionRequests.AsNoTracking().Where(r => r.Id == requestId)
+            .Select(r => new { r.CancelledAt, r.StartedAt }).SingleOrDefaultAsync(ct);
+        return state switch
+        {
+            // Removed since the token was checked: the deletion was carried out.
+            null => AccountDeletionLinkOutcome.AlreadyStarted,
+            { CancelledAt: not null } => AccountDeletionLinkOutcome.AlreadyCancelled,
+            { StartedAt: not null } => AccountDeletionLinkOutcome.AlreadyStarted,
+            _ => AccountDeletionLinkOutcome.Expired,
+        };
+    }
+
+    private async Task NotifyCancelledAsync(Guid userId, CancellationToken ct)
+    {
+        var email = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.Email).SingleOrDefaultAsync(ct);
+        if (!string.IsNullOrEmpty(email))
+            emailQueue.Enqueue(AccountEmailTemplates.AccountDeletionCancelled(email, $"{BaseUrl}/login"));
     }
 
     /// <summary>

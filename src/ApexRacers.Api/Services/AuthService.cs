@@ -173,6 +173,14 @@ public class AuthService(
         new(await accountDeletion.RequestAsync(userId, request.CurrentPassword, request.ConfirmEmail, ct));
 
     /// <summary>
+    /// Follows an emailed cancel link; see <see cref="AccountDeletionService.CancelByLinkAsync"/>.
+    /// Signs nobody in: holding the link proves the mailbox, not the password.
+    /// </summary>
+    public async Task<AccountDeletionLinkResultDto> CancelAccountDeletionByLinkAsync(
+        CancelDeletionLinkRequest request, CancellationToken ct = default) =>
+        AccountDeletionLinkResultDto.From(await accountDeletion.CancelByLinkAsync(request.RequestId, request.Token, ct));
+
+    /// <summary>
     /// Sign-in without the known-device cookie — the ordinary address-scoped path, and what tooling
     /// and tests use. See <see cref="SignInAsync"/> for the full contract.
     /// </summary>

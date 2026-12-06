@@ -107,6 +107,16 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
     }
 
     /// <summary>
+    /// Follows the cancel link a deletion request emails (#633). Anonymous: the token in the link
+    /// is the credential. Every outcome is a <c>200</c> naming it, and a link whose token doesn't
+    /// check out learns only <c>invalid</c>.
+    /// </summary>
+    [ProducesResponseType<AccountDeletionLinkResultDto>(StatusCodes.Status200OK)]
+    [HttpPost("cancel-deletion-link")]
+    public async Task<IActionResult> CancelDeletionByLinkAsync([FromBody] CancelDeletionLinkRequest request, CancellationToken ct) =>
+        Ok(await auth.CancelAccountDeletionByLinkAsync(request, ct));
+
+    /// <summary>
     /// Puts the caller's account into Pending Deletion for seven days: every session is signed out,
     /// and the account is deleted when the period ends unless it is cancelled first.
     /// </summary>

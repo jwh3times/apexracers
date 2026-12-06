@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace ApexRacers.Api.Services.Email;
 
 /// <summary>Pure builders for account-security emails (branded HTML + plain-text). Unit-tested directly.</summary>
@@ -142,6 +144,57 @@ public static class AccountEmailTemplates
             $"A request was made to change your account email to {newEmail}. If this was you, follow the " +
             "confirmation link sent to that new address — nothing to do here.\n\n" +
             $"If this wasn't you, reset your password now to secure your account:\n{securityUrl}";
+        return new OutboundEmail(toEmail, null, subject, html, text);
+    }
+
+    /// <summary>
+    /// Sent when a User asks for their account to be deleted (#633). It states when the deletion
+    /// happens and carries the link that cancels it, which works until then. Someone who knows the
+    /// password could have made the request, so the email is also the owner's warning.
+    /// </summary>
+    public static OutboundEmail AccountDeletionRequested(string toEmail, DateTimeOffset dueAt, string cancelUrl)
+    {
+        const string subject = "Your ApexRacers account is scheduled for deletion";
+        var when = dueAt.UtcDateTime.ToString("d MMMM yyyy 'at' HH:mm 'UTC'", CultureInfo.InvariantCulture);
+        var html = Layout(
+            "Your account will be deleted",
+            "You asked us to delete your ApexRacers account, and every session on every device has been signed out. " +
+            $"The account will be deleted on <strong>{when}</strong>. Until then you can change your mind: " +
+            "the button below lets you cancel the deletion and keep your account exactly as it was.",
+            "Keep my account", cancelUrl,
+            "If you didn't ask for this, someone who knows your password did. Keep your account with the " +
+            "button above, then reset your password. A password reset ends this link, but signing in with " +
+            "the new password still lets you cancel the deletion.");
+        var text =
+            $"Your {BrandName} account is scheduled for deletion\n\n" +
+            "You asked us to delete your account, and every session on every device has been signed out. " +
+            $"The account will be deleted on {when}.\n\n" +
+            $"Until then you can change your mind. Open this link to cancel the deletion and keep your account:\n{cancelUrl}\n\n" +
+            "If you didn't ask for this, someone who knows your password did. Keep your account with the " +
+            "link above, then reset your password. A password reset ends this link, but signing in with " +
+            "the new password still lets you cancel the deletion.";
+        return new OutboundEmail(toEmail, null, subject, html, text);
+    }
+
+    /// <summary>
+    /// Sent when a pending account deletion is cancelled, by the emailed link or by signing in (#633).
+    /// </summary>
+    public static OutboundEmail AccountDeletionCancelled(string toEmail, string signInUrl)
+    {
+        const string subject = "Your ApexRacers account deletion was cancelled";
+        var html = Layout(
+            "Your account is staying",
+            "The deletion of your ApexRacers account was cancelled, so your account stays exactly as it was. " +
+            "You can sign in as usual.",
+            "Sign in", signInUrl,
+            "If you didn't cancel it, someone who can read this mailbox or knows your password did. " +
+            "Reset your password, and you can ask for deletion again in Settings.");
+        var text =
+            $"Your {BrandName} account deletion was cancelled\n\n" +
+            "The deletion of your account was cancelled, so your account stays exactly as it was. " +
+            $"You can sign in as usual:\n{signInUrl}\n\n" +
+            "If you didn't cancel it, someone who can read this mailbox or knows your password did. " +
+            "Reset your password, and you can ask for deletion again in Settings.";
         return new OutboundEmail(toEmail, null, subject, html, text);
     }
 

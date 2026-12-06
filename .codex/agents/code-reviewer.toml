@@ -85,7 +85,7 @@ You are reviewing code changes against the established ApexRacers patterns. Be s
 
 **Auth and RBAC**
 
-- Flag any new endpoint that handles user-specific data and lacks `[Authorize]`. **Exception**: `POST /api/auth/refresh` and `POST /api/auth/logout` intentionally have no `[Authorize]` — the refresh token is its own credential and these endpoints must work after the JWT has expired. `POST /api/auth/cancel-deletion` (#632) has none either: an account in Pending Deletion holds no session, so it authenticates with the password through `SignInProtection`, exactly as `login` does.
+- Flag any new endpoint that handles user-specific data and lacks `[Authorize]`. **Exception**: `POST /api/auth/refresh` and `POST /api/auth/logout` intentionally have no `[Authorize]` — the refresh token is its own credential and these endpoints must work after the JWT has expired. `POST /api/auth/cancel-deletion` (#632) has none either: an account in Pending Deletion holds no session, so it authenticates with the password through `SignInProtection`, exactly as `login` does. `POST /api/auth/cancel-deletion-link` (#633) has none because the token in the emailed link is the credential: flag any change that reveals a request's state before `VerifyUserTokenAsync` succeeds, signs the caller in, or returns the token.
 - Flag any new admin endpoint that lacks `[Authorize(Policy = "AdminOnly")]`.
 - Flag use of `[Authorize(Roles = "...")]` — this project uses claim-based policies (`RequireClaim("role", ...)`), not role-based authorization.
 - Flag any hardcoded JWT key, password, or secret in source code.

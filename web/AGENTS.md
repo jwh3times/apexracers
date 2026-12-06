@@ -23,7 +23,7 @@ shared `card-shadow`/`scan-texture` pattern: `react-frontend` agent.)
 ## Routing (`web/src/App.tsx`)
 
 Two tiers. **Public** (no AppShell): `/`, `/login`, `/forgot-password`, `/reset-password`,
-`/verify-email`, `/terms`, `/privacy`. Every other route renders inside `AppShell` (Sidebar + TopNav +
+`/verify-email`, `/cancel-deletion` (the emailed account-deletion cancel link), `/terms`, `/privacy`. Every other route renders inside `AppShell` (Sidebar + TopNav +
 Footer); `web/src/App.tsx` is the route list.
 
 - **`AdminGuard`** (wraps `/admin`): unauthenticated → `/login`; authed non-admin → `/dashboard`.

@@ -20,6 +20,18 @@ export interface AccountDeletionRequested {
   deletionDueAt: string;
 }
 
+/**
+ * What following an emailed cancel link did. `invalid` covers a link with no matching request or
+ * an altered token, and also a link whose account has already been deleted.
+ */
+export type AccountDeletionLinkOutcome =
+  'cancelled' | 'alreadyCancelled' | 'alreadyStarted' | 'expired' | 'invalid';
+
+/** POST /api/auth/cancel-deletion-link */
+export interface AccountDeletionLinkResult {
+  outcome: AccountDeletionLinkOutcome;
+}
+
 export interface ForgotPasswordResult {
   // The only field the API returns. It is the same generic acknowledgement in every environment
   // and whether or not the account exists — the reset token leaves the server solely inside the
@@ -858,6 +870,20 @@ export const api = {
    */
   cancelAccountDeletion(email: string, password: string): Promise<AuthResult> {
     return request('/api/auth/cancel-deletion', { method: 'POST', json: { email, password } });
+  },
+
+  /**
+   * POST /api/auth/cancel-deletion-link — follows the cancel link a deletion request emails.
+   * Anonymous: the token in the link is the credential. Every outcome resolves; none signs in.
+   */
+  cancelAccountDeletionByLink(
+    requestId: string,
+    token: string
+  ): Promise<AccountDeletionLinkResult> {
+    return request('/api/auth/cancel-deletion-link', {
+      method: 'POST',
+      json: { requestId, token },
+    });
   },
 
   /**

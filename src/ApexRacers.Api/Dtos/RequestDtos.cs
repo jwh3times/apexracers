@@ -15,6 +15,7 @@ public record RefreshRequest(string RefreshToken);
 public record RevokeRequest(string RefreshToken);
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public record RequestAccountDeletionRequest(string? CurrentPassword, string? ConfirmEmail);
+public record CancelDeletionLinkRequest(Guid RequestId, string? Token);
 public record ForgotPasswordRequest(string Email);
 public record ResetPasswordRequest(string Email, string Token, string NewPassword);
 public record AddRivalRequest(long CustId, string? DisplayName = null);

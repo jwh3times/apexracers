@@ -79,6 +79,54 @@ public sealed class AccountDeletionHttpTests(PostgreSqlFixture postgres)
         await SignInAsync(host);
     }
 
+    [Fact]
+    public async Task The_emailed_link_cancels_through_the_anonymous_route_and_the_cancellation_is_emailed()
+    {
+        await using var host = await OrdinaryApiHost.StartAsync(postgres, "deletion-link-synthetic", Ct);
+        await SeedUserAsync(host);
+        var session = await SignInAsync(host);
+        using (var request = Authorized(HttpMethod.Post, "/api/auth/request-deletion", session.Token,
+            new RequestAccountDeletionRequest(Password, Email)))
+        using (var requested = await host.Client.SendAsync(request, Ct))
+            Assert.Equal(HttpStatusCode.OK, requested.StatusCode);
+
+        // The email is queued, so it reaches the drop after the response.
+        var scheduled = await DroppedAsync(host, "Your ApexRacers account is scheduled for deletion");
+        var link = new Uri(scheduled.TextBody.Split('\n').Single(l => l.Contains("/cancel-deletion?", StringComparison.Ordinal)).Trim());
+        Assert.Equal("/cancel-deletion", link.AbsolutePath);
+        var query = System.Web.HttpUtility.ParseQueryString(link.Query);
+        var requestId = Guid.Parse(query["request"]!);
+        var token = query["token"]!;
+
+        Assert.Equal("invalid", await CancelByLinkAsync(host, requestId, token + "x"));
+        Assert.Equal("cancelled", await CancelByLinkAsync(host, requestId, token));
+        Assert.Equal("alreadyCancelled", await CancelByLinkAsync(host, requestId, token));
+
+        await DroppedAsync(host, "Your ApexRacers account deletion was cancelled");
+        await SignInAsync(host);
+        Assert.Single(Dropped(host), e => e.Subject == "Your ApexRacers account deletion was cancelled");
+    }
+
+    private async Task<string?> CancelByLinkAsync(OrdinaryApiHost host, Guid requestId, string token)
+    {
+        using var response = await host.Client.PostAsJsonAsync(
+            "/api/auth/cancel-deletion-link", new CancelDeletionLinkRequest(requestId, token), Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<AccountDeletionLinkResultDto>(Ct))!.Outcome;
+    }
+
+    private async Task<Api.Services.Email.DroppedEmail> DroppedAsync(OrdinaryApiHost host, string subject)
+    {
+        await OrdinaryApiHost.WaitAsync(() => Task.FromResult(Dropped(host).Any(e => e.Subject == subject)), Ct);
+        return Dropped(host).Single(e => e.Subject == subject);
+    }
+
+    private static List<Api.Services.Email.DroppedEmail> Dropped(OrdinaryApiHost host) =>
+        Directory.GetFiles(host.MailDrop, "*.json")
+            .Select(path => JsonSerializer.Deserialize<Api.Services.Email.DroppedEmail>(
+                File.ReadAllText(path), JsonSerializerOptions.Web)!)
+            .ToList();
+
     private async Task<AuthResultDto> SignInAsync(OrdinaryApiHost host)
     {
         using var response = await host.LoginAsync(Email, Password, null, Ct);

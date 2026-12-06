@@ -37,7 +37,11 @@ describe('PrivacyPolicyPage', () => {
     expect(text).toMatch(/current password and typing\s+your email address/);
     expect(text).toMatch(/every session on every device is signed\s+out/);
     expect(text).toMatch(/For the next 7 days your account can still\s+be recovered/);
-    expect(text).toMatch(/offers only to cancel the deletion/);
+    expect(text).toMatch(
+      /We email you a link that cancels the deletion, which works until the 7 days\s+end/
+    );
+    expect(text).toMatch(/offers only to cancel it/);
+    expect(text).toMatch(/we email you to confirm it/);
     expect(text).toMatch(/can then be used to\s+register a new account/);
   });
 

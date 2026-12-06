@@ -143,7 +143,9 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 .AddRoles<IdentityRole<Guid>>()
 .AddEntityFrameworkStores<AppDbContext>()
 // Token providers back password-reset tokens (UserManager.GeneratePasswordResetTokenAsync).
-.AddDefaultTokenProviders();
+.AddDefaultTokenProviders()
+// The account-deletion cancel link, which has to last the whole grace period (#633).
+.AddAccountDeletionCancelTokens();
 
 // Those tokens are protected by the Data Protection key ring, which is kept in the database so a
 // link sent before a restart or scale-to-zero still works after it — see DataProtectionRegistration.

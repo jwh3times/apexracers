@@ -83,6 +83,7 @@ describe('DeleteAccountSection', () => {
     expect(
       await screen.findByText(new RegExp(`scheduled for deletion on ${deletionDateLabel(DUE)}`))
     ).toBeInTheDocument();
+    expect(screen.getByText(/emailed you a link that cancels the deletion/)).toBeInTheDocument();
     const signOut = screen.getByRole('button', { name: /sign out/i });
     expect(signOut).toHaveFocus();
     expect(screen.queryByLabelText(/current password/i)).not.toBeInTheDocument();
