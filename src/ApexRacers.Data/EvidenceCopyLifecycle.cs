@@ -228,27 +228,12 @@ public sealed class EvidenceCopyLifecycle(AppDbContext db, TimeProvider clock, I
                 await InvalidateDependentsAsync(copy.Id, copy.ExpiresAt.Value, ct);
             }
             // Invalidation may discover descendants not in the initial tracked state; reload the pending set.
-            var pending = copies
-                .Where(c => c.VerifiedRemovedAt is null && c.UnavailableAt is not null
-                    && !(c.Kind == EvidenceCopyKind.PrivateUpload && c.RemovalDueAt >= c.UnavailableAt.Value.AddDays(90)
-                        && Now < c.UnavailableAt.Value.AddDays(90))).ToArray();
-            // Remove promptly, rather than treating a maximum deadline as a mandatory grace period.
+            var pending = copies.Where(RemovableNow).ToArray();
             await FinalizePhysicalRemovalAsync(pending, ct);
-            // User deletion also removes ordinary account/profile/credential stores and legacy
-            // uploads. Minimal proof/grant/journal metadata has no cascading User relationship.
             var deletedUsers = await db.DriverAuthorizationGrants.Where(g => db.DriverLifecycleOperations
                 .Any(o => o.GrantId == g.Id && o.Kind == DriverLifecycleKind.DeleteUser && o.CompletedAt != null))
                 .Select(g => g.UserId).Distinct().ToArrayAsync(ct);
-            if (deletedUsers.Length != 0)
-            {
-                var deletedGrantIds = await db.DriverAuthorizationGrants.Where(g => deletedUsers.Contains(g.UserId)).Select(g => g.Id).ToArrayAsync(ct);
-                await db.Set<ScopedDriverReference>().Where(r => deletedGrantIds.Contains(r.RecipientGrantId) || deletedGrantIds.Contains(r.TargetGrantId)).ExecuteDeleteAsync(ct);
-                await db.Set<PrivateDriverFollow>().Where(f => deletedGrantIds.Contains(f.RecipientGrantId) || deletedGrantIds.Contains(f.TargetGrantId)).ExecuteDeleteAsync(ct);
-                await db.UploadedLaps.IgnoreQueryFilters().Where(l => deletedUsers.Contains(l.UserId)).ExecuteDeleteAsync(ct);
-                await db.DriverProofReceipts.Where(p => deletedUsers.Contains(p.UserId))
-                    .ExecuteUpdateAsync(u => u.SetProperty(p => p.Authority, string.Empty), ct);
-                await db.Users.Where(u => deletedUsers.Contains(u.Id)).ExecuteDeleteAsync(ct);
-            }
+            if (deletedUsers.Length != 0) await RemoveOwnedDataAsync(deletedUsers, ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return new(pending.Length, 0, 0); // Backup observation deliberately has its own, unverified outcome.
@@ -259,6 +244,55 @@ public sealed class EvidenceCopyLifecycle(AppDbContext db, TimeProvider clock, I
             throw;
         }
     }
+
+    /// <summary>Remove everything one User owns, in its own coordinated transaction. The cleanup
+    /// pass runs the same removal for each User with a completed DeleteUser operation; a User who
+    /// holds no Driver grant has nothing journal-protected to close first. PostgreSQL still refuses
+    /// the User row while any grant lacks completed User-wide enforcement.</summary>
+    public async Task RemoveUserAsync(Guid userId, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            await LockAsync(ct);
+            await RemoveOwnedDataAsync([userId], ct);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            db.ChangeTracker.Clear(); // Rolled-back erasure must not leave an attached verified-removal claim.
+            throw;
+        }
+    }
+
+    /// <summary>Removes scoped references and private Follows where the User is recipient or target,
+    /// legacy Uploaded Laps, removal-eligible private upload copies, and the User row with its
+    /// cascading account/profile/credential stores. Minimal proof/grant/journal metadata has no
+    /// cascading User relationship and stays; the proof receipt keeps no explanatory authority.
+    /// Set-based, so a cleanup pass costs the same statements however many Users it covers.
+    /// Runs inside the caller's locked transaction; the caller saves.</summary>
+    private async Task RemoveOwnedDataAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        // Private upload copies leave through the copy protocol under the cleanup pass's own
+        // eligibility. Copies the pass already finalized no longer have a session to find.
+        var uploads = await db.EvidenceCopyMarkers.Where(c => c.Kind == EvidenceCopyKind.PrivateUpload && c.VerifiedRemovedAt == null
+            && db.PrivateUploadSessions.Any(s => s.EvidenceCopyId == c.Id && userIds.Contains(s.UserId))).ToListAsync(ct);
+        await FinalizePhysicalRemovalAsync(uploads.Where(RemovableNow).ToArray(), ct);
+        var grantIds = await db.DriverAuthorizationGrants.Where(g => userIds.Contains(g.UserId)).Select(g => g.Id).ToArrayAsync(ct);
+        await db.Set<ScopedDriverReference>().Where(r => grantIds.Contains(r.RecipientGrantId) || grantIds.Contains(r.TargetGrantId)).ExecuteDeleteAsync(ct);
+        await db.Set<PrivateDriverFollow>().Where(f => grantIds.Contains(f.RecipientGrantId) || grantIds.Contains(f.TargetGrantId)).ExecuteDeleteAsync(ct);
+        await db.UploadedLaps.IgnoreQueryFilters().Where(l => userIds.Contains(l.UserId)).ExecuteDeleteAsync(ct);
+        await db.DriverProofReceipts.Where(p => userIds.Contains(p.UserId))
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.Authority, string.Empty), ct);
+        await db.Users.Where(u => userIds.Contains(u.Id)).ExecuteDeleteAsync(ct);
+    }
+
+    /// <summary>Remove promptly, rather than treating a maximum deadline as a mandatory grace period.
+    /// Only a private upload copy inside its dormant recovery window keeps its later deadline.</summary>
+    private bool RemovableNow(EvidenceCopyMarker c) => c.VerifiedRemovedAt is null && c.UnavailableAt is not null
+        && !(c.Kind == EvidenceCopyKind.PrivateUpload && c.RemovalDueAt >= c.UnavailableAt.Value.AddDays(90)
+            && Now < c.UnavailableAt.Value.AddDays(90));
 
     public async Task<EvidenceCleanupOutcome> InspectAsync(CancellationToken ct = default)
     {

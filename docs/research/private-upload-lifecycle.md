@@ -68,7 +68,13 @@ Deletion never receives dormant grace. It tightens all owned source deadlines to
 applicable boundary or original request plus seven days. Reconciliation removes private sources,
 invalidated derivatives, legacy owned uploads and the User/profile/credential row; identity-owned
 sessions/devices cascade. Minimal proof/grant/operation/copy history remains, without a profile or
-name; explanatory proof authority is cleared. Opaque prototype payloads retain their stricter
+name; explanatory proof authority is cleared. That removal of a User's owned data is one
+operation: the cleanup pass runs it, set-based, for every User whose DeleteUser has completed, and
+`EvidenceCopyLifecycle.RemoveUserAsync` runs it for one User in its own transaction under the
+lifecycle lock (#631). Private upload copies it finds keep the pass's own removal eligibility. The
+User-delete fence still decides whether the User row may go: a User who holds no Driver grant
+passes it, while a grant without completed User-wide deletion refuses it and the whole removal
+rolls back. Opaque prototype payloads retain their stricter
 24-hour ceiling. Independently justified official Fields survive Personal loss and User deletion.
 
 `InspectUserAsync` separates durable withdrawal, retained/overdue work, verified live erasure,
@@ -113,12 +119,17 @@ With Docker running, from the repository root:
 dotnet test --filter-class ApexRacers.Tests.Services.PrivateUploadLifecycleTests
 dotnet test --filter-class ApexRacers.Tests.Services.TelemetryUploadServiceTests
 dotnet test --filter-class ApexRacers.Tests.Lifecycle.PrivateUploadHttpTests
+dotnet test --filter-class ApexRacers.Tests.Services.UserOwnedDataRemovalTests \
+  --filter-class ApexRacers.Tests.Services.UserOwnedDataRemovalPostgreSqlTests
 ```
 
 The suites cover useful matching uploads, generic mismatch/missing attribution, unverified previews,
 forged scope and other owners, stale receipts and raw writes, original clocks, recovery immediately
 before/at/after day 90, physical day-97 removal, separate fresh collection, historical Driver changes,
-User-wide journal interruption/restart, seven- and fourteen-day boundaries, overdue opaque payloads,
+User-wide journal interruption/restart, removal of exactly one User's owned data (including a User
+with no grant, and the fence refusing one whose grant has no completed User-wide deletion) and of
+every completed deletion in one cleanup pass, seven- and fourteen-day
+boundaries, overdue opaque payloads,
 pending writers on old/current associations, exact arithmetic,
 source invalidation, uploads arriving during percentile preparation or before the first response
 byte (including an empty prior inventory), official input loss during calculation, actual multipart
