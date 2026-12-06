@@ -15,6 +15,7 @@ public static class ExceptionStatusMapper
     public static int MapStatusCode(Exception ex) => ex switch
     {
         IRacingNotLinkedException => StatusCodes.Status409Conflict,
+        AccountPendingDeletionException => StatusCodes.Status409Conflict,
         ClaimedIdentityConflictException => StatusCodes.Status409Conflict,
         IRacingNotConfiguredException => StatusCodes.Status503ServiceUnavailable,
         DemoTeardownRequiredException => StatusCodes.Status503ServiceUnavailable,

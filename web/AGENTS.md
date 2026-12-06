@@ -7,7 +7,7 @@ this file, not `web/CLAUDE.md`. Pattern detail stays in the `react-frontend` age
 The typed API client is `web/src/services/api.ts`, built on the HTTP core in
 `web/src/services/http.ts`'s `createHttpClient(...).request<T>(path, init)` (attaches auth headers,
 retries once after silent refresh on 401, maps RFC-7807 errors, throws typed `IRacingNotLinkedError`
-on the `409`). Add endpoints by calling `request` with `{ method, json }` or `{ method, body }`, plus
+and `AccountPendingDeletionError` on their two `409` codes). Add endpoints by calling `request` with `{ method, json }` or `{ method, body }`, plus
 an optional `AbortSignal` for cancellable reads — don't reintroduce per-verb helpers. `api.ts` response
 types must stay in sync with `ResponseDtos.cs`.
 Full frontend patterns (auth/`AuthContext`, 401 interceptor, feature flags, **design-token system +

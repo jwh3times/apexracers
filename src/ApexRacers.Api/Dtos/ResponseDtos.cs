@@ -123,6 +123,17 @@ public record MessageResponse(string Message);
 /// <summary>Typed body for the 409 returned when the caller has no linked iRacing customer id.</summary>
 public record NotLinkedDto(string Code, string Message);
 
+/// <summary>
+/// Typed body for the 409 a correct sign-in gets while the account is in Pending Deletion
+/// (<c>ACCOUNT_PENDING_DELETION</c>). It carries no session; the only thing the caller can do is
+/// cancel the deletion.
+/// </summary>
+public record PendingDeletionDto(string Code, string Message, DateTimeOffset DeletionDueAt);
+
+/// <summary>A deletion request was recorded; the account will be deleted at <see cref="DeletionDueAt"/>
+/// unless it is cancelled first.</summary>
+public record AccountDeletionRequestedDto(DateTimeOffset DeletionDueAt);
+
 public record AdminUserDto(Guid UserId, string Email, string DisplayName, string Role);
 
 public record FeatureFlagDto(

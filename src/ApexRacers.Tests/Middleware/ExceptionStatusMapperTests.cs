@@ -11,6 +11,10 @@ public class ExceptionStatusMapperTests
         Assert.Equal(409, ExceptionStatusMapper.MapStatusCode(new IRacingNotLinkedException()));
 
     [Fact]
+    public void AccountPendingDeletion_MapsTo409() =>
+        Assert.Equal(409, ExceptionStatusMapper.MapStatusCode(new AccountPendingDeletionException(DateTimeOffset.UnixEpoch)));
+
+    [Fact]
     public void ClaimedIdentityConflict_MapsTo409() =>
         Assert.Equal(409, ExceptionStatusMapper.MapStatusCode(new ClaimedIdentityConflictException()));
 

@@ -102,6 +102,11 @@ You are reviewing code changes against the established ApexRacers patterns. Be s
   that varies with *why* a sign-in failed (a `LoginResult`-shaped type, a distinct throttled/locked-out
   status code, or any field beyond the single `AuthResultDto?`) — that pairing is GHSA-28pc-cx5w-g6jp:
   only a real account can be throttled, so a status unique to it enumerates the user list.
+  The one sanctioned other outcome is Pending Deletion (#632): `SignInAsync` throws
+  `AccountPendingDeletionException` (`409`, `ACCOUNT_PENDING_DELETION`, no session) only **after**
+  `SignInProtection.AuthenticateAsync` has accepted the password, so only the password holder ever
+  sees it. Flag any change that checks Pending Deletion before authentication, or lets the `409` carry
+  a token or set a cookie.
 - Flag the throttle state ever reported in the sign-in response itself, including on a *correct*
   password — that turns the throttle window into a password oracle. It may only be disclosed by email
   (`AccountEmailTemplates.SuspiciousSignInAttempts`), paced to once per account per

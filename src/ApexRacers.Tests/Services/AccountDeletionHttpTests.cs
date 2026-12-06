@@ -1,0 +1,110 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ApexRacers.Api.Dtos;
+using ApexRacers.Api.Services;
+using ApexRacers.Data;
+using ApexRacers.Tests.Helpers;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace ApexRacers.Tests.Services;
+
+/// <summary>
+/// Pending Deletion (#632) through the actual ordinary API: a request signs every session out,
+/// refresh and token renewal are refused, a correct sign-in gets only the cancel-only result, and
+/// cancelling through the sign-in path restores normal sign-in. Every call here goes through the
+/// per-address <c>auth</c> limiter (10 a minute by default), which bounds how much one test asks.
+/// </summary>
+[Collection(PostgreSqlCollection.Name)]
+public sealed class AccountDeletionHttpTests(PostgreSqlFixture postgres)
+{
+    private const string Email = "http-deletion@example.com";
+    private const string Password = "SyntheticPass1234!";
+    private CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Pending_Deletion_signs_out_refuses_sessions_and_cancelling_through_sign_in_restores_them()
+    {
+        await using var host = await OrdinaryApiHost.StartAsync(postgres, "deletion-http-synthetic", Ct);
+        await SeedUserAsync(host);
+        var session = await SignInAsync(host);
+
+        using (var request = Authorized(HttpMethod.Post, "/api/auth/request-deletion", session.Token,
+            new RequestAccountDeletionRequest(Password, Email)))
+        using (var requested = await host.Client.SendAsync(request, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, requested.StatusCode);
+            var body = await requested.Content.ReadFromJsonAsync<AccountDeletionRequestedDto>(Ct);
+            Assert.InRange(body!.DeletionDueAt - DateTimeOffset.UtcNow, TimeSpan.FromDays(7) - TimeSpan.FromMinutes(5), TimeSpan.FromDays(7));
+        }
+
+        using (var refresh = await host.Client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(session.RefreshToken!), Ct))
+            Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+
+        // The access token still has its 15 minutes, but it can't be renewed through an account update.
+        using (var request = Authorized(HttpMethod.Put, "/api/auth/theme", session.Token, new UpdateThemeRequest("dark")))
+        using (var renewed = await host.Client.SendAsync(request, Ct))
+            Assert.Equal(HttpStatusCode.Unauthorized, renewed.StatusCode);
+
+        using (var pending = await host.LoginAsync(Email, Password, null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, pending.StatusCode);
+            Assert.False(pending.Headers.Contains("Set-Cookie"));
+            Assert.True(pending.Headers.CacheControl?.NoStore);
+            using var body = JsonDocument.Parse(await pending.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(AccountPendingDeletionException.Code, body.RootElement.GetProperty("code").GetString());
+            Assert.True(body.RootElement.TryGetProperty("deletionDueAt", out _));
+            Assert.False(body.RootElement.TryGetProperty("token", out _));
+            Assert.False(body.RootElement.TryGetProperty("refreshToken", out _));
+        }
+
+        // A wrong password still gets the one generic refusal: Pending Deletion is never disclosed
+        // to anyone who couldn't sign in.
+        using (var wrong = await host.LoginAsync(Email, "WrongPassword", null, Ct))
+            Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        using (var wrongCancel = await host.Client.PostAsJsonAsync("/api/auth/cancel-deletion", new LoginRequest(Email, "WrongPassword"), Ct))
+            Assert.Equal(HttpStatusCode.Unauthorized, wrongCancel.StatusCode);
+
+        using (var cancelled = await host.Client.PostAsJsonAsync("/api/auth/cancel-deletion", new LoginRequest(Email, Password), Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+            var restored = await cancelled.Content.ReadFromJsonAsync<AuthResultDto>(Ct);
+            Assert.False(string.IsNullOrEmpty(restored!.Token));
+            Assert.False(string.IsNullOrEmpty(restored.RefreshToken));
+        }
+
+        await SignInAsync(host);
+    }
+
+    private async Task<AuthResultDto> SignInAsync(OrdinaryApiHost host)
+    {
+        using var response = await host.LoginAsync(Email, Password, null, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<AuthResultDto>(Ct))!;
+    }
+
+    private static HttpRequestMessage Authorized<T>(HttpMethod method, string path, string token, T body)
+    {
+        var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return request;
+    }
+
+    private async Task SeedUserAsync(OrdinaryApiHost host)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped(_ => new AppDbContext(host.Options));
+        services.AddIdentityCore<ApplicationUser>().AddEntityFrameworkStores<AppDbContext>();
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert.True((await users.CreateAsync(new ApplicationUser
+        {
+            Id = Guid.NewGuid(), UserName = Email, Email = Email, EmailConfirmed = true, DisplayName = "Synthetic Deletion User",
+        }, Password)).Succeeded);
+    }
+}

@@ -83,7 +83,8 @@ public class JwtIssueValidateRoundTripTests(PostgreSqlFixture postgres)
             devices, new ImmediateEmailQueue(new FakeEmailSender()), NullLogger<SignInProtection>.Instance);
         var service = new AuthService(
             userManager, config, jwt, refreshTokens, new FakeEmailSender(), protection,
-            devices, new DriverAuthorityStore(db, TimeProvider.System));
+            devices, new DriverAuthorityStore(db, TimeProvider.System),
+            new AccountDeletionService(db, userManager, refreshTokens, devices, TimeProvider.System));
 
         // Registration hands back nothing now — an account is unusable until its address is
         // confirmed — so the token this test round-trips comes from the sign-in that follows.

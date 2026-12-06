@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import LoginPage from './LoginPage';
-import { api, type AuthResult } from '../../services/api';
+import { AccountPendingDeletionError, api, type AuthResult } from '../../services/api';
 
 const mockNavigate = vi.fn<(to: string) => void>();
 const mockLogin = vi
@@ -226,5 +226,88 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText(/confirm password/i), 'pass');
     await user.click(screen.getByRole('button', { name: /^create account$/i }));
     expect(screen.getByRole('button', { name: /please wait/i })).toBeInTheDocument();
+  });
+
+  describe('Pending Deletion', () => {
+    const pendingMessage =
+      'This account is scheduled for deletion on 13 December 2026 (UTC). You can still cancel it.';
+
+    async function signInToPendingAccount(user: ReturnType<typeof userEvent.setup>) {
+      vi.mocked(api.login).mockRejectedValue(
+        new AccountPendingDeletionError(pendingMessage, '2026-12-13T09:30:00Z')
+      );
+      renderPage();
+      await user.type(screen.getByLabelText(/email address/i), 'leaving@example.com');
+      await user.type(screen.getByLabelText(/^password$/i), 'Pass1234');
+      await user.click(screen.getByRole('button', { name: /access telemetry/i }));
+      await screen.findByRole('heading', { name: /account scheduled for deletion/i });
+    }
+
+    it('offers only cancellation, with no session and no sign-in form', async () => {
+      const user = userEvent.setup();
+      await signInToPendingAccount(user);
+
+      expect(screen.getByText(pendingMessage)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /cancel deletion/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /access telemetry/i })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^password$/i)).not.toBeInTheDocument();
+      expect(mockLogin).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('cancelling re-authenticates with the same credentials, then signs in', async () => {
+      const user = userEvent.setup();
+      const restored = { token: 'jwt', userId: 'u1', displayName: 'Leaving', refreshToken: 'r' };
+      vi.mocked(api.cancelAccountDeletion).mockResolvedValue(restored);
+      await signInToPendingAccount(user);
+
+      await user.click(screen.getByRole('button', { name: /cancel deletion/i }));
+
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/dashboard'));
+      expect(vi.mocked(api.cancelAccountDeletion)).toHaveBeenCalledWith(
+        'leaving@example.com',
+        'Pass1234'
+      );
+      expect(mockLogin).toHaveBeenCalledWith(restored, 'leaving@example.com');
+    });
+
+    it('shows why cancelling failed and lets the User try again', async () => {
+      const user = userEvent.setup();
+      vi.mocked(api.cancelAccountDeletion).mockRejectedValue(
+        new Error('Deletion of this account is already under way and can no longer be cancelled.')
+      );
+      await signInToPendingAccount(user);
+
+      await user.click(screen.getByRole('button', { name: /cancel deletion/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/already under way/i);
+      expect(screen.getByRole('button', { name: /cancel deletion/i })).toBeEnabled();
+      expect(mockLogin).not.toHaveBeenCalled();
+    });
+
+    it('going back returns to the sign-in form with the password cleared', async () => {
+      const user = userEvent.setup();
+      await signInToPendingAccount(user);
+
+      await user.click(screen.getByRole('button', { name: /back to sign in/i }));
+
+      expect(screen.getByLabelText(/^password$/i)).toHaveValue('');
+      expect(screen.getByLabelText(/email address/i)).toHaveValue('leaving@example.com');
+      expect(
+        screen.queryByRole('heading', { name: /account scheduled for deletion/i })
+      ).not.toBeInTheDocument();
+    });
+
+    it('switching tabs leaves the pending state', async () => {
+      const user = userEvent.setup();
+      await signInToPendingAccount(user);
+
+      await user.click(screen.getByRole('tab', { name: 'Create Account' }));
+
+      expect(
+        screen.queryByRole('heading', { name: /account scheduled for deletion/i })
+      ).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/confirm password/i)).toBeInTheDocument();
+    });
   });
 });

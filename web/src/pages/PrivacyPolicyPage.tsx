@@ -108,12 +108,21 @@ export default function PrivacyPolicyPage() {
       <section className="mb-8">
         <h2 className={sectionHeading}>6. Data Retention and Deletion</h2>
         <p className={body}>
-          We keep your account data for as long as your account exists. To delete your account,
-          email us at the address in section 9. There is no self-service option yet. Deleting your
-          account removes it and everything attached to it, except the pseudonymous records
-          described below: your profile, your linked customer ID, your uploaded laps, the rivals you
-          follow, your percentile and recommendation results, your sign-in sessions, the browsers
-          recognised for your account, and your sign-in security records.
+          We keep your account data for as long as your account exists. You can delete your account
+          yourself in Settings, under Delete account, by entering your current password and typing
+          your email address to confirm. If you can&apos;t do that, email us from your
+          account&apos;s address at the address in section 9.
+        </p>
+        <p className={`${body} mt-3`}>
+          A deletion request takes effect straight away: every session on every device is signed
+          out, and nothing more is done with your data. For the next 7 days your account can still
+          be recovered. Signing in during that time offers only to cancel the deletion, and
+          cancelling keeps your account exactly as it was. When the 7 days end, we delete your
+          account and everything attached to it, except the pseudonymous records described below:
+          your profile, your linked customer ID, your uploaded laps, the rivals you follow, your
+          percentile and recommendation results, your sign-in sessions, the browsers recognised for
+          your account, and your sign-in security records. Your email address can then be used to
+          register a new account, and nothing from the old one carries over.
         </p>
         <p className={`${body} mt-3`}>
           Some information is not attached to your account, so deleting it does not remove it:

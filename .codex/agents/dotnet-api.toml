@@ -253,6 +253,11 @@ Sign-in and password reset carry the rest of it (GHSA-28pc-cx5w-g6jp):
   became a `423`, and only a real account can be locked, so five wrong passwords against a registered
   address returned `423` while an unregistered one returned `401` forever. Do not reintroduce a type,
   status, or body that varies with why the sign-in failed.
+- Pending Deletion (#632) is not a refusal reason: `SignInAsync` checks it only once
+  `SignInProtection.AuthenticateAsync` has accepted the password, then throws
+  `AccountPendingDeletionException` (a `409` with the due date and no session). Keep that check after
+  authentication — moving it earlier would answer a stranger whether the address is registered.
+  `GenerateJwtAsync` and `RefreshAsync` also refuse a pending User, so no path renews a session.
 
 ### Sign-in brute-force protection is per (account, source address), not per account
 

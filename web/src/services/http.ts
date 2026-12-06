@@ -29,6 +29,22 @@ export class IRacingNotLinkedError extends Error {
   }
 }
 
+/**
+ * Error thrown when a sign-in authenticated an account that is in Pending Deletion (HTTP 409 with
+ * code ACCOUNT_PENDING_DELETION). No session was issued; the sign-in page catches this to offer
+ * only "Cancel deletion". The server sends it only after the password was verified.
+ */
+export class AccountPendingDeletionError extends Error {
+  readonly code = 'ACCOUNT_PENDING_DELETION';
+  /** ISO-8601 time the account is due to be deleted. */
+  readonly deletionDueAt: string;
+  constructor(message: string, deletionDueAt: string) {
+    super(message);
+    this.deletionDueAt = deletionDueAt;
+    this.name = 'AccountPendingDeletionError';
+  }
+}
+
 /** HTTP failure carrying the response status, for status-aware handling (e.g. 503 = unavailable). */
 export class ApiError extends Error {
   readonly status: number;
@@ -39,7 +55,13 @@ export class ApiError extends Error {
   }
 }
 
-type ProblemBody = { code?: string; message?: string; detail?: string; title?: string };
+type ProblemBody = {
+  code?: string;
+  message?: string;
+  detail?: string;
+  title?: string;
+  deletionDueAt?: string;
+};
 
 function tryParseJson(raw: string): unknown {
   try {
@@ -95,6 +117,16 @@ export async function throwForResponse(
 
   if (res.status === 409 && problem?.code === 'IRACING_NOT_LINKED') {
     throw new IRacingNotLinkedError(problem.message ?? 'iRacing account not linked.');
+  }
+  if (
+    res.status === 409 &&
+    problem?.code === 'ACCOUNT_PENDING_DELETION' &&
+    typeof problem.deletionDueAt === 'string'
+  ) {
+    throw new AccountPendingDeletionError(
+      problem.message ?? 'This account is scheduled for deletion.',
+      problem.deletionDueAt
+    );
   }
 
   const statusLine = `${method} ${path} → ${res.status} ${res.statusText}`;

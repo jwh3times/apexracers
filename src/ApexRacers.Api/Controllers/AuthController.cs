@@ -38,6 +38,7 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
     }
 
     [ProducesResponseType<AuthResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<PendingDeletionDto>(StatusCodes.Status409Conflict)]
     [HttpPost("login")]
     public async Task<IActionResult> LoginAsync([FromBody] LoginRequest request, CancellationToken ct)
     {
@@ -77,6 +78,48 @@ public class AuthController(AuthService auth, IWebHostEnvironment env) : Control
             KnownDeviceCookie.Write(Response, issued, env);
 
         return Ok(outcome.Result);
+    }
+
+    /// <summary>
+    /// Cancels a pending account deletion and signs in. Authenticated by the password, exactly as
+    /// <c>login</c> is, with the same single generic refusal; the client calls it from the Pending
+    /// Deletion result a correct <c>login</c> returns.
+    /// </summary>
+    [ProducesResponseType<AuthResultDto>(StatusCodes.Status200OK)]
+    [HttpPost("cancel-deletion")]
+    public async Task<IActionResult> CancelDeletionAsync([FromBody] LoginRequest request, CancellationToken ct)
+    {
+        var outcome = await auth.CancelDeletionAndSignInAsync(
+            request,
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            KnownDeviceCookie.Read(Request, env),
+            ct);
+        if (outcome is null)
+            return Problem(
+                detail: "Invalid email or password.",
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Unauthorized");
+
+        if (outcome.Device is { } issued)
+            KnownDeviceCookie.Write(Response, issued, env);
+
+        return Ok(outcome.Result);
+    }
+
+    /// <summary>
+    /// Puts the caller's account into Pending Deletion for seven days: every session is signed out,
+    /// and the account is deleted when the period ends unless it is cancelled first.
+    /// </summary>
+    [ProducesResponseType<AccountDeletionRequestedDto>(StatusCodes.Status200OK)]
+    [HttpPost("request-deletion")]
+    [Authorize]
+    public async Task<IActionResult> RequestDeletionAsync([FromBody] RequestAccountDeletionRequest request, CancellationToken ct)
+    {
+        var userIdStr = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        if (!Guid.TryParse(userIdStr, out var userId))
+            return Unauthorized();
+
+        return Ok(await auth.RequestAccountDeletionAsync(userId, request, ct));
     }
 
     [ProducesResponseType<AuthResultDto>(StatusCodes.Status200OK)]

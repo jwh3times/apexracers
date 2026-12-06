@@ -37,7 +37,13 @@ and requires a refusal under both Real and Unknown provenance. Denied workflows 
 `no-store`. Catalog detail and Schedule omit private upload overlays. Controlled User deletion (a
 `DeleteUser` lifecycle operation) records a User-wide independent veto, atomically closes all
 historical associations, and drains every affected writer; the tombstone prevents grants across
-Customer IDs. No API route or UI starts one: account deletion is an operator request. For upload attribution, dormant
+Customer IDs. A User with no Driver grants can start their own deletion (#632): `AccountDeletionService`
+records a seven-day Pending Deletion request (`POST api/auth/request-deletion`, current password plus
+the typed email; the last Admin and grant holders are refused), revokes every refresh token, forgets
+every Known Device and refuses new access tokens; `ExternalDataCacheCleanupService` removes due
+requests through `EvidenceCopyLifecycle.RemoveUserAsync`, one User per transaction, and a refused
+removal is released with `StuckAt`/`StuckCause` and retried next pass. Deleting a User who holds
+Driver grants is still an operator request. For upload attribution, dormant
 recovery, account erasure or owner analytics, read `docs/research/private-upload-lifecycle.md`.
 The lifecycle migration creates empty
 authorization tables and fences old claim writers without promoting any stored claim to ownership;
@@ -99,9 +105,13 @@ the deliberate format exception: middleware preserves the established exact JSON
 uses ordinary ProblemDetails with a non-disclosing `detail`. Services should just `throw`;
 don't catch to `BadRequest(string)`. Controllers still return explicit results for non-exception
 outcomes needing a specific code (e.g. AuthController's `501` for the unimplemented OAuth callback).
-Sign-in is the deliberate counter-example: it has exactly two outcomes, `200` and a generic `401`.
+Sign-in is the deliberate counter-example: every refusal is the same generic `401`.
 It used to answer `423` for a locked account, which only a real account can be, so the status
 enumerated the user list (GHSA-28pc-cx5w-g6jp) — see `dotnet-api` for the rule that keeps it closed.
+The one other outcome comes only **after** the password is verified: an account in Pending Deletion
+gets `AccountPendingDeletionException` → `409` `{ code: "ACCOUNT_PENDING_DELETION", message,
+deletionDueAt }` with `no-store` and no session, and `POST api/auth/cancel-deletion` re-authenticates
+the same way before cancelling and signing in. It tells nobody but the password holder anything.
 **Client disconnects are handled ahead of that mapping:** the pure `ClientDisconnectDetector` matches an
 `OperationCanceledException` or `BadHttpRequestException` raised while `HttpContext.RequestAborted` is
 signalled, and the middleware records it at Debug, sets **499** (nginx's "Client Closed Request"), and

@@ -35,7 +35,8 @@ public class AuthService(
     IEmailSender emailSender,
     SignInProtection signInProtection,
     KnownDeviceStore knownDevices,
-    DriverAuthorityStore driverAuthority)
+    DriverAuthorityStore driverAuthority,
+    AccountDeletionService accountDeletion)
 {
     private const int AccessTokenMinutes = 15;
 
@@ -114,6 +115,11 @@ public class AuthService(
     /// Issues credentials for a protected sign-in, or returns the same null for every refusal.
     /// <see cref="SignInProtection"/> owns recognition, admission, password work and cleanup.
     /// </summary>
+    /// <exception cref="AccountPendingDeletionException">
+    /// The password was correct but the account is in Pending Deletion: no session is issued, and
+    /// the only way on is <see cref="CancelDeletionAndSignInAsync"/>. Only the account owner can
+    /// reach this, so it is not an enumeration oracle; every earlier refusal is still the null.
+    /// </exception>
     public async Task<SignInOutcome?> SignInAsync(
         LoginRequest request,
         string? sourceAddress,
@@ -124,13 +130,47 @@ public class AuthService(
         if (authenticated is null)
             return null;
 
+        if (await accountDeletion.PendingDueAtAsync(authenticated.User.Id, ct) is { } dueAt)
+            throw new AccountPendingDeletionException(dueAt);
+
+        return await IssueSessionAsync(authenticated, ct);
+    }
+
+    /// <summary>
+    /// Cancels a pending account deletion through the sign-in path, then signs in: the same
+    /// password authentication and protection as <see cref="SignInAsync"/>, and the same null for
+    /// every refusal. Signs in normally when nothing is pending.
+    /// </summary>
+    public async Task<SignInOutcome?> CancelDeletionAndSignInAsync(
+        LoginRequest request,
+        string? sourceAddress,
+        string? deviceToken,
+        CancellationToken ct = default)
+    {
+        var authenticated = await signInProtection.AuthenticateAsync(request, sourceAddress, deviceToken, ct);
+        if (authenticated is null)
+            return null;
+
+        await accountDeletion.CancelAsync(authenticated.User.Id, ct);
+        return await IssueSessionAsync(authenticated, ct);
+    }
+
+    private async Task<SignInOutcome> IssueSessionAsync(ProtectedSignIn authenticated, CancellationToken ct)
+    {
         var user = authenticated.User;
-        var token = await GenerateJwtAsync(user);
+        var token = await GenerateJwtAsync(user, ct);
         var refresh = await refreshTokens.IssueAsync(user.Id, ct);
         return new SignInOutcome(
             new AuthResultDto(token, user.Id, user.DisplayName, refresh),
             authenticated.Device);
     }
+
+    /// <summary>
+    /// Puts the caller's account into Pending Deletion; see <see cref="AccountDeletionService.RequestAsync"/>.
+    /// </summary>
+    public async Task<AccountDeletionRequestedDto> RequestAccountDeletionAsync(
+        Guid userId, RequestAccountDeletionRequest request, CancellationToken ct = default) =>
+        new(await accountDeletion.RequestAsync(userId, request.CurrentPassword, request.ConfirmEmail, ct));
 
     /// <summary>
     /// Sign-in without the known-device cookie — the ordinary address-scoped path, and what tooling
@@ -193,7 +233,7 @@ public class AuthService(
             throw new ClaimedIdentityConflictException(ex);
         }
 
-        return new AuthResultDto(await GenerateJwtAsync(user), user.Id, user.DisplayName);
+        return new AuthResultDto(await GenerateJwtAsync(user, ct), user.Id, user.DisplayName);
     }
 
     public async Task<AuthResultDto> UpdateRoleAsync(Guid userId, string newRole, CancellationToken ct = default)
@@ -213,7 +253,7 @@ public class AuthService(
         await userManager.RemoveFromRolesAsync(user, currentRoles);
         await userManager.AddToRoleAsync(user, newRole);
 
-        return new AuthResultDto(await GenerateJwtAsync(user), user.Id, user.DisplayName);
+        return new AuthResultDto(await GenerateJwtAsync(user, ct), user.Id, user.DisplayName);
     }
 
     public async Task<AuthResultDto> UpdateThemeAsync(Guid userId, string themePreference, CancellationToken ct = default)
@@ -229,7 +269,7 @@ public class AuthService(
         if (!result.Succeeded)
             throw new InvalidOperationException("Update failed. Please try again.");
 
-        return new AuthResultDto(await GenerateJwtAsync(user), user.Id, user.DisplayName);
+        return new AuthResultDto(await GenerateJwtAsync(user, ct), user.Id, user.DisplayName);
     }
 
     public async Task<AuthResultDto> RefreshAsync(string rawToken, CancellationToken ct = default)
@@ -238,7 +278,15 @@ public class AuthService(
         var user = await userManager.FindByIdAsync(rotation.UserId.ToString())
             ?? throw new InvalidOperationException("User not found.");
 
-        var jwt = await GenerateJwtAsync(user);
+        // The request revoked every token, but one rotated concurrently could have slipped past
+        // it. Revoke the replacement too and refuse, as for any spent credential.
+        if (await accountDeletion.PendingDueAtAsync(user.Id, ct) is not null)
+        {
+            await refreshTokens.RevokeAllActiveAsync(user.Id, ct);
+            throw new InvalidOperationException(RefreshTokenStore.InvalidTokenMessage);
+        }
+
+        var jwt = await GenerateJwtAsync(user, ct);
         return new AuthResultDto(jwt, user.Id, user.DisplayName, rotation.RawToken);
     }
 
@@ -458,8 +506,15 @@ public class AuthService(
             throw new InvalidOperationException("Current password is incorrect.");
     }
 
-    internal async Task<string> GenerateJwtAsync(ApplicationUser user)
+    internal async Task<string> GenerateJwtAsync(ApplicationUser user, CancellationToken ct = default)
     {
+        // Profile, role and theme updates each re-issue an access token. Without this a pending
+        // account could keep renewing its 15-minute token for as long as it liked; with it, that
+        // token runs out and the session ends. Sign-in and refresh check earlier, with their own
+        // responses.
+        if (await accountDeletion.PendingDueAtAsync(user.Id, ct) is not null)
+            throw new UnauthorizedAccessException("This account is scheduled for deletion.");
+
         var creds = jwt.IssuingCredentials();
 
         var roles = await userManager.GetRolesAsync(user);

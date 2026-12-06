@@ -320,6 +320,41 @@ describe('api', () => {
     });
   });
 
+  // ── account deletion ────────────────────────────────────────────────────────
+
+  describe('cancelAccountDeletion', () => {
+    it('calls POST /api/auth/cancel-deletion with the sign-in credentials', async () => {
+      mockFetchOk({ token: 'jwt', userId: 'u1', displayName: 'Jerry', refreshToken: 'r' });
+      const result = await api.cancelAccountDeletion('jerry@example.com', 'password123');
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/auth/cancel-deletion',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ email: 'jerry@example.com', password: 'password123' }),
+        })
+      );
+      expect(result.token).toBe('jwt');
+    });
+  });
+
+  describe('requestAccountDeletion', () => {
+    it('calls POST /api/auth/request-deletion with the password and the typed email', async () => {
+      mockFetchOk({ deletionDueAt: '2026-12-13T09:30:00Z' });
+      const result = await api.requestAccountDeletion('password123', 'jerry@example.com');
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/auth/request-deletion',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            currentPassword: 'password123',
+            confirmEmail: 'jerry@example.com',
+          }),
+        })
+      );
+      expect(result.deletionDueAt).toBe('2026-12-13T09:30:00Z');
+    });
+  });
+
   // ── register ────────────────────────────────────────────────────────────────
 
   describe('register', () => {

@@ -24,7 +24,7 @@ public sealed class RefreshTokenStore(
     /// The single rejection every unusable-credential path returns. Unknown, expired, replayed, and
     /// race-losing tokens are deliberately indistinguishable to the caller.
     /// </summary>
-    private const string InvalidTokenMessage = "Invalid or expired refresh token.";
+    internal const string InvalidTokenMessage = "Invalid or expired refresh token.";
 
     /// <summary>
     /// How many times revocation re-sweeps before giving up. Two passes settle every reachable

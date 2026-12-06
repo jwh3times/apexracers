@@ -5,6 +5,7 @@ using ApexRacers.Api.Dtos;
 using ApexRacers.Api.Services;
 using ApexRacers.Api.Services.Email;
 using ApexRacers.Core;
+using ApexRacers.Core.Models;
 using ApexRacers.Data;
 using ApexRacers.Tests.Helpers;
 using Microsoft.AspNetCore.Identity;
@@ -87,7 +88,8 @@ public class AuthServiceTests(PostgreSqlFixture postgres)
         return new AuthService(
             userManager, config, jwt, refreshTokens, sender,
             new SignInProtection(userManager, db, config, throttle, devices, new ImmediateEmailQueue(sender), NullLogger<SignInProtection>.Instance),
-            devices, new DriverAuthorityStore(db, timeProvider ?? TimeProvider.System));
+            devices, new DriverAuthorityStore(db, timeProvider ?? TimeProvider.System),
+            new AccountDeletionService(db, userManager, refreshTokens, devices, timeProvider ?? TimeProvider.System));
     }
 
     /// <summary>
@@ -1047,6 +1049,34 @@ public class AuthServiceTests(PostgreSqlFixture postgres)
         // Re-using the old token must throw
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             svc.RefreshAsync(oldRefresh, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task RefreshAsync_PendingDeletion_RefusesAndRevokesTheRotatedToken()
+    {
+        // A request normally revokes every token itself; this one is written straight to the table,
+        // so the token is still live and only the refresh path's own Pending Deletion check stands
+        // between it and a fresh session.
+        await using var provider = BuildProvider();
+        await SeedRolesAsync(provider);
+        var svc = BuildService(provider);
+        var ct = TestContext.Current.CancellationToken;
+        var reg = await RegisterAndSignInAsync(provider, svc, "leaving@example.com", "Pass1234", ct);
+        var db = provider.GetRequiredService<AppDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        db.AccountDeletionRequests.Add(new AccountDeletionRequest
+        {
+            UserId = reg.UserId,
+            RequestedAt = now,
+            DueAt = now.AddDays(7),
+            Source = AccountDeletionSource.SelfService,
+        });
+        await db.SaveChangesAsync(ct);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.RefreshAsync(reg.RefreshToken!, ct));
+
+        Assert.False(await db.RefreshTokens.AnyAsync(
+            t => t.UserId == reg.UserId && t.RevokedAt == null, ct));
     }
 
     [Fact]

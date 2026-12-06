@@ -40,6 +40,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IRacingDataSco
 
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
     public DbSet<SignInAccountFailure> SignInAccountFailures => Set<SignInAccountFailure>();
+    public DbSet<AccountDeletionRequest> AccountDeletionRequests => Set<AccountDeletionRequest>();
 
     public DbSet<DriverAuthorizationGrant> DriverAuthorizationGrants => Set<DriverAuthorizationGrant>();
     public DbSet<DriverProofReceipt> DriverProofReceipts => Set<DriverProofReceipt>();
