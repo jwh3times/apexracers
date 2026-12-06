@@ -115,7 +115,9 @@ See the [CSP audit and maintenance guide](../docs/content-security-policy.md) be
 stable public pages (`/`, `/login`, `/terms`, `/privacy`). It is **CI-only**
 (`test.skip(!process.env.CI)`) — the committed baselines under `e2e/visual.spec.ts-snapshots/` are
 Linux/Chromium PNGs, and screenshot defaults (animations off, caret hidden, 2% pixel tolerance) live
-in `playwright.config.ts`. Refresh them by running `e2e.yml` via `workflow_dispatch` with
+in `playwright.config.ts`. A branch that changes the text or layout of one of those pages refreshes
+its baseline on the branch before the PR is ready; otherwise the `Playwright E2E` check goes red at
+`visual.spec.ts`. Refresh them by running `e2e.yml` via `workflow_dispatch` with
 `update_snapshots=true`, downloading the `visual-baselines` artifact, and committing it. The
 dispatch rewrites only a baseline that fails the 2% comparison, so a smaller deliberate change
 (a footer date) stays green and leaves the committed PNG as it was.
