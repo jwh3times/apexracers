@@ -101,9 +101,11 @@ bare `$0`–`$9` in any `.agents/skills/*/SKILL.md`: Claude Code replaces those 
 with the invocation's argument words (issue #451), so use named variables (`read -r num state head
 <<< "$pr"`) or braced `${1:-x}`, which is not substituted.
 
-Frontmatter maps as follows: `name`/`description` carry over; a `tools:` list with no `Write`/`Edit`
-becomes `sandbox_mode = "read-only"`; `model:` is **dropped** (Claude model names are not Codex model
-names, so Codex uses its session default). Each generated TOML opens with a one-line `# GENERATED`
+Frontmatter maps as follows: `name`/`description` carry over; a `tools:` list with no file-writing
+tool (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) opens `developer_instructions` with a line saying
+the agent only reads, which is advice, not enforcement: Codex runs a subagent in its parent's
+sandbox and ignores a custom agent file's `sandbox_mode`; `model:` is **dropped** (Claude model
+names are not Codex model names, so Codex uses its session default). Each generated TOML opens with a one-line `# GENERATED`
 banner and holds the instructions in a `'''` literal string. The generator is canonical in
 `jwh3times/skills` (see [Shared skills](#shared-skills)) and is covered by its own node:test suite
 (`scripts/sync-agents.test.mjs`); the **Agent Config Sync** job runs that suite and the neutrality
