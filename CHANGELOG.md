@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.3.1] - 2026-12-07
+
+### Changed
+
+- chore: Bump `actions/setup-node` from `7.1.0` to `7.2.0` in the actions-minor-and-patch group (#650)
+
 ## [16.3.0] - 2026-12-07
 
 ### Added
@@ -2875,7 +2881,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.3.0...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.3.1...HEAD
+[16.3.1]: https://github.com/jwh3times/apexracers/compare/v16.3.0...v16.3.1
 [16.3.0]: https://github.com/jwh3times/apexracers/compare/v16.2.2...v16.3.0
 [16.2.2]: https://github.com/jwh3times/apexracers/compare/v16.2.1...v16.2.2
 [16.2.1]: https://github.com/jwh3times/apexracers/compare/v16.2.0...v16.2.1
