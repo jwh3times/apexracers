@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.3.2] - 2026-12-07
+
+### Changed
+
+- chore(deps-dev): Bump the `npm-minor-patch` group in `/web` with 6 updates (#651)
+
 ## [16.3.1] - 2026-12-07
 
 ### Changed
@@ -2881,7 +2887,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.3.1...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.3.2...HEAD
+[16.3.2]: https://github.com/jwh3times/apexracers/compare/v16.3.1...v16.3.2
 [16.3.1]: https://github.com/jwh3times/apexracers/compare/v16.3.0...v16.3.1
 [16.3.0]: https://github.com/jwh3times/apexracers/compare/v16.2.2...v16.3.0
 [16.2.2]: https://github.com/jwh3times/apexracers/compare/v16.2.1...v16.2.2
