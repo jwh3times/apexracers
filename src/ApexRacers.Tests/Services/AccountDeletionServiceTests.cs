@@ -113,7 +113,7 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
     }
 
     [Fact]
-    public async Task A_User_holding_a_Driver_grant_is_refused_and_records_nothing()
+    public async Task A_User_holding_a_Driver_grant_can_request_deletion_like_anyone_else()
     {
         await using var h = await HarnessAsync();
         var user = await h.UserAsync("linked");
@@ -130,12 +130,18 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
         });
         await h.Db.SaveChangesAsync(Ct);
         await h.Tokens.IssueAsync(user.Id, Ct);
+        var before = await h.Db.DriverAuthorizationGrants.AsNoTracking().SingleAsync(Ct);
 
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => h.Service.RequestAsync(user.Id, Password, user.Email, Ct));
+        var dueAt = await h.Service.RequestAsync(user.Id, Password, user.Email, Ct);
 
-        Assert.Equal(AccountDeletionService.HoldsDriverGrant, refused.Message);
-        await AssertNothingRecordedAsync(h, user.Id);
+        Assert.Equal(Start + TimeSpan.FromDays(7), dueAt);
+        Assert.Equal(dueAt, await h.Service.PendingDueAtAsync(user.Id, Ct));
+        Assert.All(await h.Db.RefreshTokens.AsNoTracking().ToListAsync(Ct), t => Assert.NotNull(t.RevokedAt));
+        Assert.Equal("Your ApexRacers account is scheduled for deletion", Assert.Single(h.Emails.Sent).Subject);
+        // Nothing is done to the grant before the grace period ends, so cancelling can keep it.
+        var after = await h.Db.DriverAuthorizationGrants.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal((before.Revision, true, true, DriverAuthorizationPolicy.PersonalConsentVersion),
+            (after.Revision, after.BindingActive, after.ProofValid, after.PersonalConsentVersion));
     }
 
     [Fact]
@@ -454,7 +460,7 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
     }
 
     [Fact]
-    public async Task A_due_request_whose_User_has_since_gained_a_grant_is_left_for_the_lifecycle_path()
+    public async Task A_due_request_whose_User_has_since_gained_a_grant_waits_pending_and_stuck_without_a_journal()
     {
         await using var h = await HarnessAsync();
         var user = await h.UserAsync("linked-later");
@@ -475,9 +481,16 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
 
         Assert.Equal(0, await h.RemoveDueAsync());
 
+        // A grant holder is never removed directly: with ordinary startup's unavailable journal the
+        // User-wide deletion can't start or be confirmed, so the request stays claimed and pending
+        // and says why.
         Assert.True(await h.Db.Users.AnyAsync(u => u.Id == user.Id, Ct));
         var request = await h.Db.AccountDeletionRequests.AsNoTracking().SingleAsync(Ct);
-        Assert.Equal(((DateTimeOffset?)null, (DateTimeOffset?)null), (request.StartedAt, request.StuckAt));
+        Assert.Equal(((DateTimeOffset?)(Start + TimeSpan.FromDays(8)), (DateTimeOffset?)(Start + TimeSpan.FromDays(8))),
+            (request.StartedAt, request.StuckAt));
+        Assert.Equal(AccountDeletionCleanup.JournalUnavailable, request.StuckCause);
+        Assert.NotNull(await h.Service.PendingDueAtAsync(user.Id, Ct));
+        Assert.Empty(await h.Db.DriverLifecycleOperations.AsNoTracking().ToListAsync(Ct));
     }
 
     private static async Task AssertNothingRecordedAsync(Harness h, Guid userId)
@@ -628,8 +641,16 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
             return user;
         }
 
-        public Task<int> RemoveDueAsync() =>
-            Service.RemoveDueAsync(new EvidenceCopyLifecycle(Db, Clock), Ct);
+        /// <summary>Runs the due pass with the adapters ordinary startup registers: no journal and no
+        /// ownership proof, so only grantless accounts can be removed.</summary>
+        public async Task<int> RemoveDueAsync()
+        {
+            var drivers = new DriverAuthorization(new DriverAuthorityStore(Db, Clock),
+                new UnavailableDriverEnforcementJournal(), new UnavailableDriverOwnershipProof(), Clock);
+            var progress = await new AccountDeletionCleanup(Db, drivers, Clock).RunAsync(new EvidenceCopyLifecycle(Db, Clock), Ct);
+            Assert.Equal(0, progress.Started);
+            return progress.Removed;
+        }
 
         public async ValueTask DisposeAsync()
         {

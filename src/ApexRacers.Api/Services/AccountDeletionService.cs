@@ -1,9 +1,7 @@
-using System.Data.Common;
 using ApexRacers.Api.Services.Email;
 using ApexRacers.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace ApexRacers.Api.Services;
 
@@ -25,25 +23,23 @@ public enum AccountDeletionLinkOutcome
 
 /// <summary>
 /// Owns the account-deletion lifecycle (#593, ADR 0010): a request puts the account into
-/// <b>Pending Deletion</b> for <see cref="GracePeriod"/>, the owner can cancel it, and the cleanup
-/// pass removes the account once the request is due.
+/// <b>Pending Deletion</b> for <see cref="GracePeriod"/>, the owner can cancel it, and
+/// <see cref="AccountDeletionCleanup"/> moves it on once the request is due.
 /// </summary>
 /// <remarks>
 /// <para>Pending Deletion means a request exists that is neither cancelled nor started, so its owner
 /// can still cancel it. Sessions are refused for any open (uncancelled) request, claimed or not:
-/// a claimed one is being removed, or is waiting for the next pass to retry an interrupted removal,
-/// and cancelling it reports <see cref="AlreadyStarted"/>. <see cref="AuthService"/> reads both
-/// through <see cref="PendingDueAtAsync"/> to refuse sessions;
-/// every refresh token is revoked and every known device forgotten when the request is made.</para>
-/// <para>Only a User who holds no Driver grant can be deleted here. Such a User has nothing
-/// journal-protected to close first, so the due request is moved on by
-/// <see cref="EvidenceCopyLifecycle.RemoveUserAsync"/> directly. A User with grants needs the
-/// <c>DeleteUser</c> lifecycle operation first, which this module does not start yet (#634), so
-/// self-service refuses them rather than leaving them pending with nothing to move them on.</para>
-/// <para>A due request is claimed (<see cref="Core.Models.AccountDeletionRequest.StartedAt"/>)
-/// with a conditional update before removal, and cancelling requires an unclaimed request, so a
-/// cancel and the cleanup pass cannot both win. A removal PostgreSQL refuses rolls back, releases
-/// the claim and marks the request stuck; it is retried on the next pass.</para>
+/// a claimed one is being deleted, or is waiting for the next pass to retry, and cancelling it
+/// reports <see cref="AlreadyStarted"/>. <see cref="AuthService"/> reads both through
+/// <see cref="PendingDueAtAsync"/> to refuse sessions; every refresh token is revoked and every
+/// known device forgotten when the request is made.</para>
+/// <para>A User who holds Driver grants can ask too (#634). Their Driver access stops at the
+/// request, since <see cref="DriverAuthorityStore"/> refuses a User with an open request, and
+/// nothing is done to the grants during the grace period, so cancelling restores access as it was.
+/// The cleanup pass is what starts the User-wide <c>DeleteUser</c> operation once the request is
+/// due.</para>
+/// <para>The cleanup pass claims a due request before acting on it, and cancelling requires an
+/// unclaimed request, so a cancel and the cleanup pass cannot both win.</para>
 /// <para>A request emails its owner a link that cancels it until it is due (#633), made by
 /// <see cref="AccountDeletionCancelTokenProvider"/>. Whichever way a request is cancelled, the
 /// owner gets one email saying so: it is sent only by the conditional update that actually
@@ -64,13 +60,12 @@ public class AccountDeletionService(
 
     // Serializes requests, so two Admins asking at once cannot both pass the last-Admin check.
     private const long RequestLock = 632;
+    // DriverAuthorityStore's coordination key, which every Driver admission check runs under.
+    private const long DriverCoordinationLock = 370;
 
     public const string PasswordRefused = "Current password is incorrect.";
     public const string EmailMismatch = "The email address you typed doesn't match this account's email address.";
     public const string LastAdmin = "This is the only Admin account, so it can't be deleted. Make another account an Admin first.";
-    public const string HoldsDriverGrant =
-        "This account is linked to a Driver, and deleting a linked account isn't available from Settings yet. " +
-        "Ask for deletion by email, as the Privacy Policy describes.";
     public const string AlreadyStarted = "Deletion of this account is already under way and can no longer be cancelled.";
 
     private DateTimeOffset Now => timeProvider.GetUtcNow();
@@ -113,13 +108,17 @@ public class AccountDeletionService(
 
             if (await IsLastAdminAsync(userId, ct))
                 throw new InvalidOperationException(LastAdmin);
-            if (await db.DriverAuthorizationGrants.AnyAsync(g => g.UserId == userId, ct))
-                throw new InvalidOperationException(HoldsDriverGrant);
 
             // Made before anything is recorded, so a key-ring failure leaves no request behind
             // whose owner never got a link.
             cancelToken = await userManager.GenerateUserTokenAsync(
                 user, AccountDeletionCancelTokenProvider.ProviderName, AccountDeletionCancelTokenProvider.Purpose(requestId));
+
+            // Driver access stops at the request (#634): taking the Driver coordination lock lets a
+            // copy commit or admission already past its check finish first, and every later one
+            // sees this request. Always after the request lock, never before it.
+            if (db.Database.IsNpgsql())
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({DriverCoordinationLock})", ct);
 
             var now = Now;
             dueAt = now + GracePeriod;
@@ -219,53 +218,6 @@ public class AccountDeletionService(
             emailQueue.Enqueue(AccountEmailTemplates.AccountDeletionCancelled(email, $"{BaseUrl}/login"));
     }
 
-    /// <summary>
-    /// Moves every due, uncancelled request for a User with no Driver grant on: claims it, then
-    /// removes the account through <paramref name="lifecycle"/>. A refused removal leaves the
-    /// request pending and marked stuck, to be retried on the next pass; one User's refusal never
-    /// holds up another's removal.
-    /// </summary>
-    /// <returns>How many accounts were removed.</returns>
-    public async Task<int> RemoveDueAsync(EvidenceCopyLifecycle lifecycle, CancellationToken ct = default)
-    {
-        var now = Now;
-        // A request already claimed but whose User is still here was interrupted, so it is retried.
-        var due = await db.AccountDeletionRequests
-            .Where(r => r.CancelledAt == null && r.DueAt <= now
-                && !db.DriverAuthorizationGrants.Any(g => g.UserId == r.UserId))
-            .OrderBy(r => r.DueAt)
-            .Select(r => new { r.Id, r.UserId })
-            .ToListAsync(ct);
-
-        var removed = 0;
-        foreach (var request in due)
-        {
-            var claimed = await db.AccountDeletionRequests
-                .Where(r => r.Id == request.Id && r.CancelledAt == null)
-                .ExecuteUpdateAsync(u => u.SetProperty(r => r.StartedAt, r => r.StartedAt ?? now), ct);
-            if (claimed == 0)
-                continue; // Cancelled after it was read.
-
-            try
-            {
-                await lifecycle.RemoveUserAsync(request.UserId, ct);
-                removed++;
-            }
-            catch (Exception ex) when (ex is DbException or DbUpdateException)
-            {
-                // PostgreSQL's user_erasure fence can refuse the User row (a grant added since the
-                // read above, an unfinished publication admission or release naming the User). The
-                // removal rolled back; give the request back so its owner can still cancel it.
-                await db.AccountDeletionRequests.Where(r => r.Id == request.Id)
-                    .ExecuteUpdateAsync(u => u
-                        .SetProperty(r => r.StartedAt, (DateTimeOffset?)null)
-                        .SetProperty(r => r.StuckAt, now)
-                        .SetProperty(r => r.StuckCause, StuckCauseFor(ex)), ct);
-            }
-        }
-        return removed;
-    }
-
     private IQueryable<Core.Models.AccountDeletionRequest> OpenRequests(Guid userId) =>
         db.AccountDeletionRequests.Where(r => r.UserId == userId && r.CancelledAt == null);
 
@@ -280,11 +232,4 @@ public class AccountDeletionService(
         return !await admins.AnyAsync(ur => ur.UserId != userId
             && !db.AccountDeletionRequests.Any(r => r.UserId == ur.UserId && r.CancelledAt == null), ct);
     }
-
-    /// <summary>A bounded cause for the Admin list: the SQLSTATE or exception type, never the
-    /// database's message, which can quote row values.</summary>
-    private static string StuckCauseFor(Exception ex) =>
-        (ex as PostgresException ?? ex.InnerException as PostgresException) is { } refused
-            ? $"The database refused the account removal (SQLSTATE {refused.SqlState})."
-            : $"The account removal failed ({ex.GetType().Name}).";
 }

@@ -53,12 +53,57 @@ public sealed class DriverAuthorization(
         if (operationId == Guid.Empty || !Enum.IsDefined(kind)) throw new ArgumentException("A valid lifecycle operation is required.");
         var grant = await store.FindGrantAsync(scope, ct)
             ?? throw new InvalidOperationException("Driver authorization is unavailable.");
-        var intent = new DriverLifecycleIntent(operationId, grant.Id, scope, kind,
-            DriverAuthorizationPolicy.DurableTime(timeProvider.GetUtcNow()));
+        return await RecoverAsync(await RecordAsync(grant, kind, operationId, timeProvider.GetUtcNow(), ct), ct);
+    }
+
+    /// <summary>
+    /// Records the User-wide <see cref="DriverLifecycleKind.DeleteUser"/> intent
+    /// <paramref name="operationId"/> in the journal, without touching the primary grants (#634).
+    /// Once this returns, the deletion has started: the veto is durable and covers every Driver
+    /// association the User has had or will have. Carry it on with <see cref="RecoverAsync"/>.
+    /// Repeating it for the same operation returns the journal's original intent and clock.
+    /// </summary>
+    /// <param name="lossAt">The deletion's loss clock: when it took effect, which every cleanup
+    /// deadline counts from. A self-service deletion passes its grace period's end, so a pass that
+    /// runs late, or a journal that is down for a while, never pushes the deadlines out.</param>
+    /// <returns>The recorded intent, or null when the User holds no Driver grant.</returns>
+    public async Task<DriverLifecycleIntent?> RecordUserDeletionAsync(
+        Guid userId, Guid operationId, DateTimeOffset lossAt, CancellationToken ct = default)
+    {
+        if (operationId == Guid.Empty) throw new ArgumentException("A valid lifecycle operation is required.");
+        // The operation hangs off one association and closes every other one with it. The root is
+        // the lowest grant id, so a retry names the same one the journal recorded.
+        var grant = await store.FindUserDeletionRootAsync(userId, ct);
+        return grant is null ? null : await RecordAsync(grant, DriverLifecycleKind.DeleteUser, operationId, lossAt, ct);
+    }
+
+    /// <summary>
+    /// Whether the journal holds a User-wide deletion veto for the User: null when it can't say.
+    /// A failed append doesn't prove nothing was written (a write can land and lose its response),
+    /// so a caller that would undo its own bookkeeping asks this first.
+    /// </summary>
+    public async Task<bool?> UserDeletionRecordedAsync(Guid userId, CancellationToken ct = default)
+    {
+        try
+        {
+            var user = await journal.ReadUserAsync(userId, ct);
+            return user.Available ? user.Deletion is not null : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    private async Task<DriverLifecycleIntent> RecordAsync(Core.Models.DriverAuthorizationGrant grant,
+        DriverLifecycleKind kind, Guid operationId, DateTimeOffset lossAt, CancellationToken ct)
+    {
+        var intent = new DriverLifecycleIntent(operationId, grant.Id, new(grant.UserId, grant.CustomerId, grant.Provenance), kind,
+            DriverAuthorizationPolicy.DurableTime(lossAt));
         await PhaseAsync("before-journal", operationId, ct);
         intent = await journal.AppendAsync(intent, ct);
         await PhaseAsync("journal-intent-recorded", operationId, ct);
-        return await RecoverAsync(intent, ct);
+        return intent;
     }
 
     /// <summary>Replay only the journal's original durable intent; recovery cannot change its clock.</summary>

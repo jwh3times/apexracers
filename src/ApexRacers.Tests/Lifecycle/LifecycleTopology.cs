@@ -51,6 +51,15 @@ internal sealed class LifecycleTopology(
         return result;
     }
 
+    public async Task<ApexRacers.Api.Services.AccountDeletionProgress> RunDueAccountDeletionsAsync()
+    {
+        using var response = await Coordinator.Client.PostAsync("/account-deletion/run-due", null, ct);
+        response.EnsureSuccessStatusCode();
+        var result = (await response.Content.ReadFromJsonAsync<ApexRacers.Api.Services.AccountDeletionProgress>(ct))!;
+        outcomes.Add(new { AccountDeletion = result });
+        return result;
+    }
+
     public Task HoldAsync(string id, string phase, bool onCoordinator = false) => PostControlAsync($"hold/{id}/{phase}", onCoordinator);
     public Task ReleaseAsync(string id, string phase, bool onCoordinator = false) => PostControlAsync($"release/{id}/{phase}", onCoordinator);
     public Task FaultAsync(string phase) => PostControlAsync("fault/" + phase, true);
