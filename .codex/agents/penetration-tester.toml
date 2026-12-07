@@ -226,6 +226,14 @@ Policies in `Program.cs`:
   `ADMIN_SEED_EMAILS` at startup (GHSA-2r4v-cc85-6g7w). Without that, one compromised Admin token
   mints more Admins that survive the original account's removal. Check the lowercase and unknown-value
   forms here too, as with `PUT /api/auth/role` above.
+- `POST /api/admin/users/:userId/deletion` (#635) — requires `AdminOnly`; takes `{ reason }`
+  (required, at most 500 characters) and returns `{ deletionDueAt, alreadyPending }`. Test with
+  non-Admin tokens. It runs the self-service recording path, so test the same refusals: targeting the
+  only Admin must create no request, an unknown `userId` is `404`, and repeating it for a pending
+  account must change nothing and send no second cancel-link email. Confirm the response never
+  carries the cancel link or its token.
+- `GET /api/admin/pending-deletions` (#635) — requires `AdminOnly`; lists every open request with
+  the User's email and the requesting Admin's email. Test with non-Admin tokens.
 - `GET /api/admin/feature-flags` — requires `AdminOnly`. Test with non-Admin tokens.
 - `POST /api/admin/feature-flags` — requires `AdminOnly`.
 - `PUT /api/admin/feature-flags/:id` — requires `AdminOnly`.
