@@ -15,6 +15,18 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.3.5] - 2026-12-07
+
+### Changed
+
+- Contributor docs: `AGENTS.md` no longer says a Claude agent whose `tools:` list has no
+  file-writing tool becomes `sandbox_mode = "read-only"` in its Codex copy. The shared
+  `sync-agents.mjs` stopped writing that line (jwh3times/skills#145), since Codex runs a subagent
+  in its parent's sandbox and ignores the key; such an agent is told in its `developer_instructions`
+  that it only reads, which is advice, not enforcement.
+
+  No product behavior changes.
+
 ## [16.3.4] - 2026-12-07
 
 ### Changed
@@ -2899,7 +2911,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.3.4...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.3.5...HEAD
+[16.3.5]: https://github.com/jwh3times/apexracers/compare/v16.3.4...v16.3.5
 [16.3.4]: https://github.com/jwh3times/apexracers/compare/v16.3.3...v16.3.4
 [16.3.3]: https://github.com/jwh3times/apexracers/compare/v16.3.2...v16.3.3
 [16.3.2]: https://github.com/jwh3times/apexracers/compare/v16.3.1...v16.3.2
