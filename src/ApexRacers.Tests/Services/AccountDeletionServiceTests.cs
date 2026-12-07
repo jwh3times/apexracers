@@ -3,6 +3,7 @@ using ApexRacers.Api.Services;
 using ApexRacers.Core;
 using ApexRacers.Core.Models;
 using ApexRacers.Data;
+using ApexRacers.Data.EntityConfigurations;
 using ApexRacers.Tests.Helpers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -157,6 +158,184 @@ public sealed class AccountDeletionServiceTests(PostgreSqlFixture postgres)
         Assert.Equal(first, second);
         Assert.Single(await h.Db.AccountDeletionRequests.AsNoTracking().ToListAsync(Ct));
         Assert.Single(h.Emails.Sent);
+    }
+
+    // ── Admin-started deletion (#635) ──────────────────────────────────────────
+
+    [Fact]
+    public async Task An_Admin_started_deletion_records_the_Admin_and_reason_and_behaves_as_a_self_service_request()
+    {
+        await using var h = await HarnessAsync();
+        var admin = await h.UserAsync("operator", "Admin");
+        var user = await h.UserAsync("emailed-us");
+        await h.Tokens.IssueAsync(user.Id, Ct);
+        h.Db.KnownDevices.Add(Device(user.Id));
+        await h.Db.SaveChangesAsync(Ct);
+
+        var started = await h.Service.RequestByAdminAsync(user.Id, admin.Id, "  Asked by email on 1 December.  ", Ct);
+
+        Assert.Equal((Start + TimeSpan.FromDays(7), false), (started.DeletionDueAt, started.AlreadyPending));
+        Assert.Equal(started.DeletionDueAt, await h.Service.PendingDueAtAsync(user.Id, Ct));
+        var request = await h.Db.AccountDeletionRequests.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal((user.Id, AccountDeletionSource.Admin, (Guid?)admin.Id, "Asked by email on 1 December."),
+            (request.UserId, request.Source, request.RequestedByAdminId, request.Reason));
+        Assert.All(await h.Db.RefreshTokens.AsNoTracking().ToListAsync(Ct), t => Assert.NotNull(t.RevokedAt));
+        Assert.Empty(await h.Db.KnownDevices.AsNoTracking().ToListAsync(Ct));
+
+        // The User gets the same email and cancel link a self-service request sends.
+        var requested = Assert.Single(h.Emails.Sent);
+        Assert.Equal((user.Email, "Your ApexRacers account is scheduled for deletion"), (requested.To, requested.Subject));
+        Assert.StartsWith($"https://test.apexracers.gg/cancel-deletion?request={request.Id:D}&token=", LinkIn(requested));
+        Assert.Equal(AccountDeletionLinkOutcome.Cancelled,
+            await h.Service.CancelByLinkAsync(request.Id, EmailLinks.TokenFrom(requested), Ct));
+        Assert.Null(await h.Service.PendingDueAtAsync(user.Id, Ct));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task An_Admin_started_deletion_without_a_reason_is_refused_and_records_nothing(string? reason)
+    {
+        await using var h = await HarnessAsync();
+        var admin = await h.UserAsync("operator", "Admin");
+        var user = await h.UserAsync("no-reason");
+        await h.Tokens.IssueAsync(user.Id, Ct);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => h.Service.RequestByAdminAsync(user.Id, admin.Id, reason, Ct));
+
+        Assert.Equal(AccountDeletionService.ReasonRequired, refused.Message);
+        await AssertNothingRecordedAsync(h, user.Id);
+        Assert.Empty(h.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task An_Admin_started_deletion_keeps_a_reason_up_to_the_column_limit_and_refuses_a_longer_one()
+    {
+        await using var h = await HarnessAsync();
+        var admin = await h.UserAsync("operator", "Admin");
+        var kept = await h.UserAsync("long-reason");
+        var refusedUser = await h.UserAsync("too-long-reason");
+
+        await h.Service.RequestByAdminAsync(kept.Id, admin.Id, new string('r', AccountDeletionRequestConfiguration.TextMaxLength), Ct);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => h.Service.RequestByAdminAsync(refusedUser.Id, admin.Id, new string('r', AccountDeletionRequestConfiguration.TextMaxLength + 1), Ct));
+
+        Assert.Equal(AccountDeletionService.ReasonTooLong, refused.Message);
+        Assert.Equal(AccountDeletionRequestConfiguration.TextMaxLength, (await h.Db.AccountDeletionRequests.AsNoTracking().SingleAsync(Ct)).Reason!.Length);
+        Assert.Null(await h.Service.PendingDueAtAsync(refusedUser.Id, Ct));
+    }
+
+    [Fact]
+    public async Task An_Admin_cannot_start_a_deletion_for_the_only_Admin_or_for_a_User_who_does_not_exist()
+    {
+        await using var h = await HarnessAsync();
+        var admin = await h.UserAsync("sole-admin", "Admin");
+        await h.Tokens.IssueAsync(admin.Id, Ct);
+
+        var lastAdmin = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => h.Service.RequestByAdminAsync(admin.Id, admin.Id, "Asked to leave.", Ct));
+        var unknown = await Assert.ThrowsAsync<KeyNotFoundException>(
+            () => h.Service.RequestByAdminAsync(Guid.NewGuid(), admin.Id, "Asked to leave.", Ct));
+
+        Assert.Equal(AccountDeletionService.LastAdmin, lastAdmin.Message);
+        Assert.Equal(AccountDeletionService.UserNotFound, unknown.Message);
+        await AssertNothingRecordedAsync(h, admin.Id);
+        Assert.Empty(h.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task An_Admin_started_deletion_for_an_account_already_pending_keeps_the_original_request()
+    {
+        await using var h = await HarnessAsync();
+        var admin = await h.UserAsync("operator", "Admin");
+        var user = await h.UserAsync("asked-twice");
+        var first = await h.Service.RequestAsync(user.Id, Password, user.Email, Ct);
+
+        h.Clock.Advance(TimeSpan.FromDays(2));
+        var second = await h.Service.RequestByAdminAsync(user.Id, admin.Id, "Also emailed us.", Ct);
+
+        // Said, so the Admin page doesn't claim a fresh email went out.
+        Assert.Equal((first, true), (second.DeletionDueAt, second.AlreadyPending));
+        var request = await h.Db.AccountDeletionRequests.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal((AccountDeletionSource.SelfService, (Guid?)null, (string?)null),
+            (request.Source, request.RequestedByAdminId, request.Reason));
+        Assert.Single(h.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task The_pending_list_shows_each_open_request_by_due_date_with_its_source_and_stuck_state()
+    {
+        await using var h = await HarnessAsync();
+        var admin = await h.UserAsync("operator", "Admin");
+        var selfService = await h.UserAsync("self-service");
+        var cancelled = await h.UserAsync("changed-mind");
+        await h.Service.RequestAsync(selfService.Id, Password, selfService.Email, Ct);
+        await h.Service.RequestAsync(cancelled.Id, Password, cancelled.Email, Ct);
+        await h.Service.CancelAsync(cancelled.Id, Ct);
+        h.Clock.Advance(TimeSpan.FromDays(1));
+        var byAdmin = await h.UserAsync("by-admin");
+        await h.Service.RequestByAdminAsync(byAdmin.Id, admin.Id, "Emailed from the account's address.", Ct);
+        // The cleanup pass claimed the self-service request and couldn't move it on.
+        var claimedAt = Start + TimeSpan.FromDays(8);
+        await h.Db.AccountDeletionRequests.Where(r => r.UserId == selfService.Id).ExecuteUpdateAsync(u => u
+            .SetProperty(r => r.StartedAt, claimedAt)
+            .SetProperty(r => r.StuckAt, claimedAt)
+            .SetProperty(r => r.StuckCause, AccountDeletionCleanup.JournalUnavailable), Ct);
+
+        var pending = await h.Service.ListPendingAsync(Ct);
+
+        Assert.Collection(pending,
+            first =>
+            {
+                Assert.Equal((selfService.Id, "self-service@example.test", "self-service", "selfService"),
+                    (first.UserId, first.Email, first.DisplayName, first.Source));
+                Assert.Equal((Start, Start + TimeSpan.FromDays(7)), (first.RequestedAt, first.DueAt));
+                Assert.Equal(((DateTimeOffset?)claimedAt, (DateTimeOffset?)claimedAt, AccountDeletionCleanup.JournalUnavailable),
+                    (first.StartedAt, first.StuckAt, first.StuckCause));
+                Assert.Null(first.RequestedByAdminEmail);
+                Assert.Null(first.Reason);
+            },
+            second =>
+            {
+                Assert.Equal((byAdmin.Id, "admin", "operator@example.test", "Emailed from the account's address."),
+                    (second.UserId, second.Source, second.RequestedByAdminEmail, second.Reason));
+                Assert.Equal(Start + TimeSpan.FromDays(8), second.DueAt);
+                Assert.Null(second.StartedAt);
+                Assert.Null(second.StuckAt);
+                Assert.Null(second.StuckCause);
+            });
+    }
+
+    [Fact]
+    public async Task The_pending_list_keeps_an_Admin_request_whose_Admin_account_has_since_gone()
+    {
+        await using var h = await HarnessAsync();
+        await h.UserAsync("remaining-admin", "Admin");
+        var departed = await h.UserAsync("departed-admin", "Admin");
+        var user = await h.UserAsync("asked-by-email");
+        await h.Service.RequestByAdminAsync(user.Id, departed.Id, "Asked by email.", Ct);
+        Assert.True((await h.Users.DeleteAsync(departed)).Succeeded);
+
+        var entry = Assert.Single(await h.Service.ListPendingAsync(Ct));
+
+        Assert.Equal((user.Id, "admin", (string?)null, "Asked by email."),
+            (entry.UserId, entry.Source, entry.RequestedByAdminEmail, entry.Reason));
+    }
+
+    [Fact]
+    public async Task A_due_Admin_started_request_removes_a_grantless_account_like_any_other()
+    {
+        await using var h = await HarnessAsync();
+        var admin = await h.UserAsync("operator", "Admin");
+        var user = await h.UserAsync("due-by-admin");
+        await h.Service.RequestByAdminAsync(user.Id, admin.Id, "Asked by email.", Ct);
+        h.Clock.Advance(TimeSpan.FromDays(7));
+
+        Assert.Equal(1, await h.RemoveDueAsync());
+
+        Assert.False(await h.Db.Users.AnyAsync(u => u.Id == user.Id, Ct));
+        Assert.Empty(await h.Service.ListPendingAsync(Ct));
     }
 
     // ── The emailed cancel link (#633) ─────────────────────────────────────────

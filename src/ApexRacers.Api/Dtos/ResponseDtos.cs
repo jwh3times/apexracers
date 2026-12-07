@@ -144,6 +144,32 @@ public record AccountDeletionLinkResultDto(string Outcome)
 
 public record AdminUserDto(Guid UserId, string Email, string DisplayName, string Role);
 
+/// <summary>An Admin-started deletion (#635): when the account will be deleted, and whether it was
+/// already pending, in which case nothing was recorded and no email was sent.</summary>
+public record AdminAccountDeletionStartedDto(DateTimeOffset DeletionDueAt, bool AlreadyPending);
+
+/// <summary>
+/// One account in Pending Deletion, as the Admin page lists it (#635). <see cref="Source"/> is
+/// <c>selfService</c> or <c>admin</c>; <see cref="RequestedByAdminEmail"/> is null for self-service,
+/// and for an Admin request whose Admin account has since gone. <see cref="StartedAt"/> is set once
+/// the cleanup pass has claimed the request, which can then no longer be cancelled;
+/// <see cref="StuckAt"/> and <see cref="StuckCause"/> say when and why the latest attempt to move it
+/// on was refused.
+/// </summary>
+public record AdminPendingDeletionDto(
+    Guid RequestId,
+    Guid UserId,
+    string Email,
+    string DisplayName,
+    DateTimeOffset RequestedAt,
+    DateTimeOffset DueAt,
+    string Source,
+    string? RequestedByAdminEmail,
+    string? Reason,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? StuckAt,
+    string? StuckCause);
+
 public record FeatureFlagDto(
     int Id,
     string Key,

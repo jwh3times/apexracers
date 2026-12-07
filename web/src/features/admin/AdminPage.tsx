@@ -1,6 +1,14 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api } from '../../services/api';
-import type { AdminUser, FeatureFlag } from '../../services/api';
+import type {
+  AdminAccountDeletionStarted,
+  AdminPendingDeletion,
+  AdminUser,
+  FeatureFlag,
+} from '../../services/api';
+import ResourceView from '../../components/ResourceView';
+import { useResource } from '../../hooks/useResource';
+import { DELETION_GRACE_DAYS, deletionDateLabel } from '../../utils/accountDeletion';
 
 const ROLES = ['Standard', 'Beta', 'Alpha', 'Admin'] as const;
 type Role = (typeof ROLES)[number];
@@ -13,6 +21,8 @@ function UsersTab() {
   const [pendingRoles, setPendingRoles] = useState<Record<string, Role>>({});
   const [saving, setSaving] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [deletingFor, setDeletingFor] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -70,6 +80,11 @@ function UsersTab() {
   return (
     <div className="glass-panel rounded-xl overflow-hidden border border-line-2">
       {error && <p className="px-6 py-3 text-error font-body-sm text-body-sm">{error}</p>}
+      {notice && (
+        <output className="block px-6 py-3 text-on-surface font-body-sm text-body-sm">
+          {notice}
+        </output>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -93,51 +108,237 @@ function UsersTab() {
               const isDirty = !isAdmin && pending !== undefined && pending !== user.role;
               const isSaving = saving.has(user.userId);
               return (
-                <tr
-                  key={user.userId}
-                  className="border-b border-surface-container-high hover:bg-surface-container-highest transition-colors last:border-b-0"
-                >
-                  <td className="p-4 font-body-sm text-body-sm text-on-surface">{user.email}</td>
-                  <td className="p-4 font-body-sm text-body-sm text-on-surface-variant">
-                    {user.displayName}
-                  </td>
-                  <td className="p-4">
-                    {isAdmin ? (
-                      <span
-                        className="font-body-sm text-body-sm text-on-surface-variant px-3 py-1.5 inline-block"
-                        title="Managed via Key Vault"
-                      >
-                        Admin
-                      </span>
-                    ) : (
-                      <select
-                        value={effectiveRole}
-                        onChange={e => handleRoleChange(user.userId, e.target.value as Role)}
-                        aria-label="User role"
-                        className="min-w-28 bg-surface-container-high border border-line-2 rounded text-on-surface font-body-sm text-body-sm px-3 py-1.5 focus:outline-none focus:border-primary-fixed-dim transition-colors"
-                      >
-                        {ROLES.filter(r => r !== 'Admin').map(r => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </td>
-                  <td className="p-4">
-                    {isDirty && (
-                      <button
-                        onClick={() => saveRole(user)}
-                        disabled={isSaving}
-                        className="bg-primary-fixed-dim text-on-primary-fixed-variant px-3 py-1.5 rounded font-body-sm text-body-sm hover:opacity-90 transition-opacity disabled:opacity-50"
-                      >
-                        {isSaving ? 'Saving…' : 'Save'}
-                      </button>
-                    )}
-                  </td>
-                </tr>
+                <Fragment key={user.userId}>
+                  <tr className="border-b border-surface-container-high hover:bg-surface-container-highest transition-colors last:border-b-0">
+                    <td className="p-4 font-body-sm text-body-sm text-on-surface">{user.email}</td>
+                    <td className="p-4 font-body-sm text-body-sm text-on-surface-variant">
+                      {user.displayName}
+                    </td>
+                    <td className="p-4">
+                      {isAdmin ? (
+                        <span
+                          className="font-body-sm text-body-sm text-on-surface-variant px-3 py-1.5 inline-block"
+                          title="Managed via Key Vault"
+                        >
+                          Admin
+                        </span>
+                      ) : (
+                        <select
+                          value={effectiveRole}
+                          onChange={e => handleRoleChange(user.userId, e.target.value as Role)}
+                          aria-label="User role"
+                          className="min-w-28 bg-surface-container-high border border-line-2 rounded text-on-surface font-body-sm text-body-sm px-3 py-1.5 focus:outline-none focus:border-primary-fixed-dim transition-colors"
+                        >
+                          {ROLES.filter(r => r !== 'Admin').map(r => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      <div className="flex gap-3 items-center">
+                        {isDirty && (
+                          <button
+                            onClick={() => saveRole(user)}
+                            disabled={isSaving}
+                            className="bg-primary-fixed-dim text-on-primary-fixed-variant px-3 py-1.5 rounded font-body-sm text-body-sm hover:opacity-90 transition-opacity disabled:opacity-50"
+                          >
+                            {isSaving ? 'Saving…' : 'Save'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNotice(null);
+                            setDeletingFor(user.userId);
+                          }}
+                          aria-label={`Delete account for ${user.email}`}
+                          aria-expanded={deletingFor === user.userId}
+                          className="font-body-sm text-body-sm text-on-surface-variant hover:text-error transition-colors whitespace-nowrap"
+                        >
+                          Delete account
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  {deletingFor === user.userId && (
+                    <tr className="border-b border-surface-container-high bg-surface-container/30">
+                      <td className="p-4" colSpan={4}>
+                        <StartDeletionForm
+                          user={user}
+                          onClose={() => setDeletingFor(null)}
+                          onStarted={started => {
+                            setDeletingFor(null);
+                            const due = deletionDateLabel(started.deletionDueAt);
+                            setNotice(
+                              started.alreadyPending
+                                ? `${user.email} was already scheduled for deletion on ${due}. Nothing was changed, and no new email was sent.`
+                                : `${user.email} is scheduled for deletion on ${due}. They have been emailed a link that cancels it.`
+                            );
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── Account deletion (#635) ───────────────────────────────────────────────────
+
+interface StartDeletionFormProps {
+  user: AdminUser;
+  onClose: () => void;
+  onStarted: (started: AdminAccountDeletionStarted) => void;
+}
+
+/** Starts a deletion for a User who asked by email from the account's address. */
+function StartDeletionForm({ user, onClose, onStarted }: StartDeletionFormProps) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const reasonId = `deletion-reason-${user.userId}`;
+  const helpId = `deletion-help-${user.userId}`;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onStarted(await api.requestAdminUserDeletion(user.userId, reason.trim()));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start the deletion.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 max-w-2xl">
+      <p id={helpId} className="font-body-sm text-body-sm text-on-surface-variant">
+        Only for a User who asked by email from {user.email}. Their account enters Pending Deletion
+        straight away and every session is signed out. They are emailed the same link a self-service
+        request sends, and can cancel for {DELETION_GRACE_DAYS} days.
+      </p>
+      <label htmlFor={reasonId} className="font-label-caps text-label-caps text-on-surface-variant">
+        REASON
+      </label>
+      <textarea
+        id={reasonId}
+        aria-describedby={helpId}
+        required
+        maxLength={500}
+        rows={2}
+        value={reason}
+        onChange={e => setReason(e.target.value)}
+        className="bg-surface-container-high border border-line-2 rounded text-on-surface font-body-sm text-body-sm px-3 py-2 focus:outline-none focus:border-primary-fixed-dim transition-colors"
+      />
+      {error && (
+        <p role="alert" className="text-error font-body-sm text-body-sm">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={busy || reason.trim() === ''}
+          className="bg-error text-on-error px-3 py-1.5 rounded font-body-sm text-body-sm hover:opacity-90 transition-opacity disabled:opacity-50"
+        >
+          {busy ? 'Starting…' : 'Start deletion'}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-3 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface transition-colors"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function deletionSourceLabel(entry: AdminPendingDeletion): string {
+  if (entry.source === 'selfService') return 'Self-service';
+  return `Admin (${entry.requestedByAdminEmail ?? 'account removed'})`;
+}
+
+function PendingDeletionsTab() {
+  const resource = useResource(signal => api.getAdminPendingDeletions(signal), [], {
+    fallbackMessage: 'Failed to load pending deletions.',
+  });
+
+  if (resource.status !== 'ok') return <ResourceView resource={resource} />;
+  const entries = resource.data;
+  if (entries.length === 0)
+    return (
+      <p className="font-body-sm text-body-sm text-on-surface-variant">
+        No accounts are pending deletion.
+      </p>
+    );
+
+  return (
+    <div className="glass-panel rounded-xl overflow-hidden border border-line-2">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-surface-container/50 border-b border-line-2">
+              <th className="p-4 font-label-caps text-label-caps text-on-surface-variant">
+                ACCOUNT
+              </th>
+              <th className="p-4 font-label-caps text-label-caps text-on-surface-variant">DUE</th>
+              <th className="p-4 font-label-caps text-label-caps text-on-surface-variant">
+                SOURCE
+              </th>
+              <th className="p-4 font-label-caps text-label-caps text-on-surface-variant">STATE</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map(entry => (
+              <tr
+                key={entry.requestId}
+                className="border-b border-surface-container-high last:border-b-0 align-top"
+              >
+                <td className="p-4">
+                  <p className="font-body-sm text-body-sm text-on-surface">{entry.email}</p>
+                  <p className="font-body-sm text-[12px] text-on-surface-variant mt-0.5">
+                    {entry.displayName}
+                  </p>
+                </td>
+                <td className="p-4 font-body-sm text-body-sm text-on-surface">
+                  {deletionDateLabel(entry.dueAt)}
+                </td>
+                <td className="p-4">
+                  <p className="font-body-sm text-body-sm text-on-surface">
+                    {deletionSourceLabel(entry)}
+                  </p>
+                  {entry.reason && (
+                    <p className="font-body-sm text-[12px] text-on-surface-variant mt-0.5">
+                      {entry.reason}
+                    </p>
+                  )}
+                </td>
+                <td className="p-4 font-body-sm text-body-sm">
+                  <p className="text-on-surface">
+                    {entry.startedAt
+                      ? `Under way since ${deletionDateLabel(entry.startedAt)}; can no longer be cancelled`
+                      : 'Waiting; cancellable by the User'}
+                  </p>
+                  {entry.stuckAt && (
+                    <p className="text-error mt-0.5">
+                      Stuck since {deletionDateLabel(entry.stuckAt)}: {entry.stuckCause}
+                    </p>
+                  )}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -476,7 +677,13 @@ function FlagsTab() {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-type Tab = 'users' | 'flags';
+type Tab = 'users' | 'deletions' | 'flags';
+
+const TAB_LABELS: Record<Tab, string> = {
+  users: 'Users',
+  deletions: 'Pending Deletions',
+  flags: 'Feature Flags',
+};
 
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>('users');
@@ -488,12 +695,12 @@ export default function AdminPage() {
           Admin Panel
         </h1>
         <p className="font-body-sm text-body-sm text-on-surface-variant">
-          Manage users, roles, and feature flags.
+          Manage users, roles, account deletions and feature flags.
         </p>
       </div>
 
       <div className="flex gap-1 border-b border-line-2 pb-0">
-        {(['users', 'flags'] as Tab[]).map(t => (
+        {(Object.keys(TAB_LABELS) as Tab[]).map(t => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -503,12 +710,13 @@ export default function AdminPage() {
                 : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            {t === 'flags' ? 'Feature Flags' : 'Users'}
+            {TAB_LABELS[t]}
           </button>
         ))}
       </div>
 
       {tab === 'users' && <UsersTab />}
+      {tab === 'deletions' && <PendingDeletionsTab />}
       {tab === 'flags' && <FlagsTab />}
     </main>
   );

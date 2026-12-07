@@ -107,6 +107,47 @@ public sealed class AccountDeletionHttpTests(PostgreSqlFixture postgres)
         Assert.Single(Dropped(host), e => e.Subject == "Your ApexRacers account deletion was cancelled");
     }
 
+    [Fact]
+    public async Task Only_an_Admin_can_start_a_deletion_for_another_User_and_list_pending_deletions()
+    {
+        const string adminEmail = "http-deletion-admin@example.com";
+        await using var host = await OrdinaryApiHost.StartAsync(postgres, "deletion-admin-synthetic", Ct);
+        var userId = await SeedUserAsync(host);
+        await SeedUserAsync(host, adminEmail, "Admin");
+        var standard = await SignInAsync(host);
+        var admin = await SignInAsync(host, adminEmail);
+        var start = $"/api/admin/users/{userId:D}/deletion";
+        var body = new AdminRequestAccountDeletionRequest("Asked by email from the account's address.");
+
+        using (var request = Authorized(HttpMethod.Post, start, standard.Token, body))
+        using (var refused = await host.Client.SendAsync(request, Ct))
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        using (var request = Authorized(HttpMethod.Get, "/api/admin/pending-deletions", standard.Token))
+        using (var refused = await host.Client.SendAsync(request, Ct))
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+
+        using (var request = Authorized(HttpMethod.Post, start, admin.Token, body))
+        using (var started = await host.Client.SendAsync(request, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, started.StatusCode);
+            var result = (await started.Content.ReadFromJsonAsync<AdminAccountDeletionStartedDto>(Ct))!;
+            Assert.False(result.AlreadyPending);
+            Assert.InRange(result.DeletionDueAt - DateTimeOffset.UtcNow, TimeSpan.FromDays(7) - TimeSpan.FromMinutes(5), TimeSpan.FromDays(7));
+        }
+
+        using (var request = Authorized(HttpMethod.Get, "/api/admin/pending-deletions", admin.Token))
+        using (var listed = await host.Client.SendAsync(request, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+            var entry = Assert.Single((await listed.Content.ReadFromJsonAsync<List<AdminPendingDeletionDto>>(Ct))!);
+            Assert.Equal((userId, Email, "admin", adminEmail, body.Reason),
+                (entry.UserId, entry.Email, entry.Source, entry.RequestedByAdminEmail, entry.Reason));
+        }
+
+        // The User is emailed the same cancel link a self-service request sends.
+        await DroppedAsync(host, "Your ApexRacers account is scheduled for deletion");
+    }
+
     private async Task<string?> CancelByLinkAsync(OrdinaryApiHost host, Guid requestId, string token)
     {
         using var response = await host.Client.PostAsJsonAsync(
@@ -127,32 +168,45 @@ public sealed class AccountDeletionHttpTests(PostgreSqlFixture postgres)
                 File.ReadAllText(path), JsonSerializerOptions.Web)!)
             .ToList();
 
-    private async Task<AuthResultDto> SignInAsync(OrdinaryApiHost host)
+    private async Task<AuthResultDto> SignInAsync(OrdinaryApiHost host, string email = Email)
     {
-        using var response = await host.LoginAsync(Email, Password, null, Ct);
+        using var response = await host.LoginAsync(email, Password, null, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<AuthResultDto>(Ct))!;
     }
 
     private static HttpRequestMessage Authorized<T>(HttpMethod method, string path, string token, T body)
     {
-        var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
+        var request = Authorized(method, path, token);
+        request.Content = JsonContent.Create(body);
+        return request;
+    }
+
+    private static HttpRequestMessage Authorized(HttpMethod method, string path, string token)
+    {
+        var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;
     }
 
-    private async Task SeedUserAsync(OrdinaryApiHost host)
+    /// <summary>Creates a confirmed account, in <paramref name="role"/> when one is named (the
+    /// API seeds the roles at startup).</summary>
+    private async Task<Guid> SeedUserAsync(OrdinaryApiHost host, string email = Email, string? role = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddScoped(_ => new AppDbContext(host.Options));
-        services.AddIdentityCore<ApplicationUser>().AddEntityFrameworkStores<AppDbContext>();
+        services.AddIdentityCore<ApplicationUser>().AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<AppDbContext>();
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        Assert.True((await users.CreateAsync(new ApplicationUser
+        var user = new ApplicationUser
         {
-            Id = Guid.NewGuid(), UserName = Email, Email = Email, EmailConfirmed = true, DisplayName = "Synthetic Deletion User",
-        }, Password)).Succeeded);
+            Id = Guid.NewGuid(), UserName = email, Email = email, EmailConfirmed = true, DisplayName = "Synthetic Deletion User",
+        };
+        Assert.True((await users.CreateAsync(user, Password)).Succeeded);
+        if (role is not null)
+            Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
+        return user.Id;
     }
 }

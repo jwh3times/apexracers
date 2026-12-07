@@ -78,6 +78,31 @@ describe('NotificationsBell', () => {
     expect(screen.getByText(/GT3 Challenge starts in/i)).toBeInTheDocument();
   });
 
+  // WCAG 2.5.3 (axe label-content-name-mismatch): the visible badge count is part of the name.
+  it('names the bell with its alert count while the badge shows one', async () => {
+    mockGetRaceGuide.mockResolvedValue([
+      soonRace(),
+      { ...soonRace(), seriesId: 2, seriesName: 'Formula Sprint' },
+    ]);
+    renderBell();
+
+    await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Notifications, 2 alerts' })).toBeInTheDocument();
+  });
+
+  it('names the bell for a single alert, and plainly with none', async () => {
+    mockGetRaceGuide.mockResolvedValue([soonRace()]);
+    const { unmount } = renderBell();
+    await waitFor(() => expect(screen.getByText('1')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Notifications, 1 alert' })).toBeInTheDocument();
+    unmount();
+
+    mockGetRaceGuide.mockResolvedValue([]);
+    renderBell();
+    await waitFor(() => expect(mockGetRaceGuide).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+  });
+
   it('refreshes percentile alerts with the app-wide Personal Best evidence choice', async () => {
     renderBell();
     await waitFor(() => expect(mockGetMyAnalytics).toHaveBeenCalled());

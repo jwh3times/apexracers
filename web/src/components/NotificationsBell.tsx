@@ -37,19 +37,24 @@ export default function NotificationsBell() {
   }, [alertsEnabled, showIracing, evidenceOptions]);
 
   const count = alerts.length;
+  const showBadge = alertsEnabled && count > 0;
+  // The badge's visible count must be part of the button's name (WCAG 2.5.3).
+  const label = showBadge
+    ? `Notifications, ${count} ${count === 1 ? 'alert' : 'alerts'}`
+    : 'Notifications';
 
   return (
     <div className="relative">
       <button
         type="button"
-        aria-label="Notifications"
+        aria-label={label}
         onClick={() => setOpen(o => !o)}
         className="relative flex items-center justify-center w-9 h-9 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest transition-colors"
       >
         <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
           notifications
         </span>
-        {alertsEnabled && count > 0 && (
+        {showBadge && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-primary-container text-on-primary-fixed text-[10px] font-bold flex items-center justify-center">
             {count}
           </span>

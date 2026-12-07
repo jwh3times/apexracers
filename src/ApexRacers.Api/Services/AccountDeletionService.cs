@@ -1,5 +1,6 @@
 using ApexRacers.Api.Services.Email;
 using ApexRacers.Data;
+using ApexRacers.Data.EntityConfigurations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -67,6 +68,10 @@ public class AccountDeletionService(
     public const string EmailMismatch = "The email address you typed doesn't match this account's email address.";
     public const string LastAdmin = "This is the only Admin account, so it can't be deleted. Make another account an Admin first.";
     public const string AlreadyStarted = "Deletion of this account is already under way and can no longer be cancelled.";
+    public const string UserNotFound = "User not found.";
+    public const string ReasonRequired = "Record why the account is being deleted.";
+    public static readonly string ReasonTooLong =
+        $"The reason can be at most {AccountDeletionRequestConfiguration.TextMaxLength} characters.";
 
     private DateTimeOffset Now => timeProvider.GetUtcNow();
 
@@ -94,6 +99,39 @@ public class AccountDeletionService(
             || userManager.NormalizeEmail(confirmEmail.Trim()) != userManager.NormalizeEmail(user.Email))
             throw new InvalidOperationException(EmailMismatch);
 
+        return (await RecordAsync(user, Core.Models.AccountDeletionSource.SelfService, null, null, ct)).DueAt;
+    }
+
+    /// <summary>
+    /// An Admin's request on behalf of a User who asked by email from the account's address (#635).
+    /// Records <paramref name="adminId"/> and the trimmed <paramref name="reason"/>; from there it is
+    /// exactly a self-service request: the last Admin is refused, the account enters Pending
+    /// Deletion, every session is signed out, and the User is emailed the same cancel link.
+    /// Repeating it for an account already pending changes nothing, sends nothing and says so.
+    /// </summary>
+    /// <returns>When the account will be deleted, and whether it was already pending.</returns>
+    public async Task<Dtos.AdminAccountDeletionStartedDto> RequestByAdminAsync(
+        Guid userId, Guid adminId, string? reason, CancellationToken ct = default)
+    {
+        var trimmed = reason?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            throw new InvalidOperationException(ReasonRequired);
+        if (trimmed.Length > AccountDeletionRequestConfiguration.TextMaxLength)
+            throw new InvalidOperationException(ReasonTooLong);
+
+        var user = await userManager.FindByIdAsync(userId.ToString())
+            ?? throw new KeyNotFoundException(UserNotFound);
+
+        var (dueAt, created) = await RecordAsync(user, Core.Models.AccountDeletionSource.Admin, adminId, trimmed, ct);
+        return new Dtos.AdminAccountDeletionStartedDto(dueAt, AlreadyPending: !created);
+    }
+
+    /// <summary>Opens a request for <paramref name="user"/> unless one is already open.</summary>
+    /// <returns>When the account will be deleted, and whether this call opened the request.</returns>
+    private async Task<(DateTimeOffset DueAt, bool Created)> RecordAsync(
+        ApplicationUser user, Core.Models.AccountDeletionSource source, Guid? adminId, string? reason, CancellationToken ct)
+    {
+        var userId = user.Id;
         DateTimeOffset dueAt;
         var requestId = Guid.NewGuid();
         string cancelToken;
@@ -104,7 +142,7 @@ public class AccountDeletionService(
 
             var existing = await OpenRequests(userId).Select(r => (DateTimeOffset?)r.DueAt).SingleOrDefaultAsync(ct);
             if (existing is { } pendingDueAt)
-                return pendingDueAt;
+                return (pendingDueAt, false);
 
             if (await IsLastAdminAsync(userId, ct))
                 throw new InvalidOperationException(LastAdmin);
@@ -128,7 +166,9 @@ public class AccountDeletionService(
                 UserId = userId,
                 RequestedAt = now,
                 DueAt = dueAt,
-                Source = Core.Models.AccountDeletionSource.SelfService,
+                Source = source,
+                RequestedByAdminId = adminId,
+                Reason = reason,
             });
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
@@ -144,7 +184,7 @@ public class AccountDeletionService(
         // here cannot leave a working session behind; the access token keeps its 15-minute expiry.
         await refreshTokens.RevokeAllActiveAsync(userId, ct);
         await knownDevices.ForgetAllAsync(userId, ct);
-        return dueAt;
+        return (dueAt, true);
     }
 
     /// <summary>When the User's account is due to be deleted, or null when it isn't in Pending
@@ -152,6 +192,32 @@ public class AccountDeletionService(
     /// more usable while it is being removed.</summary>
     public Task<DateTimeOffset?> PendingDueAtAsync(Guid userId, CancellationToken ct = default) =>
         OpenRequests(userId).Select(r => (DateTimeOffset?)r.DueAt).SingleOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Every account in Pending Deletion for the Admin page (#635), soonest due first: each open
+    /// (uncancelled) request, including one the cleanup pass has claimed and one it is stuck on.
+    /// </summary>
+    public async Task<IReadOnlyList<Dtos.AdminPendingDeletionDto>> ListPendingAsync(CancellationToken ct = default)
+    {
+        var rows = await (
+            from r in db.AccountDeletionRequests.AsNoTracking()
+            where r.CancelledAt == null
+            join user in db.Users on r.UserId equals user.Id
+            join admin in db.Users on r.RequestedByAdminId equals (Guid?)admin.Id into admins
+            from admin in admins.DefaultIfEmpty()
+            orderby r.DueAt, r.Id
+            select new
+            {
+                r.Id, r.UserId, user.Email, user.DisplayName, r.RequestedAt, r.DueAt, r.Source,
+                AdminEmail = admin == null ? null : admin.Email,
+                r.Reason, r.StartedAt, r.StuckAt, r.StuckCause,
+            }).ToListAsync(ct);
+
+        return rows.Select(r => new Dtos.AdminPendingDeletionDto(
+            r.Id, r.UserId, r.Email!, r.DisplayName, r.RequestedAt, r.DueAt,
+            System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(r.Source.ToString()),
+            r.AdminEmail, r.Reason, r.StartedAt, r.StuckAt, r.StuckCause)).ToList();
+    }
 
     /// <summary>
     /// Cancels the User's pending request, so the account works normally again, and emails the

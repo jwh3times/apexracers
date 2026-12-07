@@ -1150,6 +1150,35 @@ describe('api', () => {
     });
   });
 
+  // ── Admin account deletion (#635) ───────────────────────────────────────────
+
+  describe('requestAdminUserDeletion', () => {
+    it('calls POST /api/admin/users/:userId/deletion with the reason', async () => {
+      mockFetchOk({ deletionDueAt: '2026-12-14T12:00:00Z' });
+      const result = await api.requestAdminUserDeletion('u2', 'Asked by email.');
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/admin/users/u2/deletion',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ reason: 'Asked by email.' }),
+        })
+      );
+      expect(result.deletionDueAt).toBe('2026-12-14T12:00:00Z');
+    });
+  });
+
+  describe('getAdminPendingDeletions', () => {
+    it('calls GET /api/admin/pending-deletions and passes the abort signal to fetch', async () => {
+      mockFetchOk([]);
+      const controller = new AbortController();
+      expect(await api.getAdminPendingDeletions(controller.signal)).toEqual([]);
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/admin/pending-deletions',
+        expect.objectContaining({ signal: controller.signal })
+      );
+    });
+  });
+
   // ── setAdminUserRole ────────────────────────────────────────────────────────
 
   describe('setAdminUserRole', () => {

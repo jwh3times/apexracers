@@ -95,6 +95,8 @@ remaining provider/client/quota and deployed prerequisites.
   detail URLs so historical laps remain reachable without crowding the default lists.
 - **Admin controls:** manage non-Admin user roles and feature flags through an Admin-only panel.
   Admin promotion uses startup seeding; the role-management API cannot grant or remove Admin.
+  The panel also starts an account deletion for a User who asked by email, with a recorded reason,
+  and lists every account in Pending Deletion (see [Access Model](#access-model) below).
 
 ## Access Model
 
@@ -144,6 +146,11 @@ Opening the link only shows the choice; the deletion is cancelled when the reade
 only for that one request, cancels without signing in, and stops working after a password reset;
 signing in with the new password can still cancel. Whichever way the deletion is cancelled, the owner
 is emailed to confirm it.
+A User who can't use Settings can ask by email from the account's address; an Admin then starts the
+deletion from the Admin panel, recording why. It works exactly as a self-service request, the cancel
+link included, and asking again while the account is pending changes nothing. The Admin panel lists
+every account in Pending Deletion with its due date, who started it, the reason, and whether the
+background pass has started or is stuck on it.
 When the 7 days end, a background pass removes the account, and its email address can register
 again. The only Admin cannot delete their account. An account linked to a Driver can delete itself
 too: its Driver data stops being used the moment deletion is requested, and comes back unchanged if
