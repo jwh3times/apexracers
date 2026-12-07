@@ -227,6 +227,34 @@ export interface AdminUser {
   role: string;
 }
 
+/**
+ * An Admin-started deletion (`AdminAccountDeletionStartedDto`). `alreadyPending` means the account
+ * was pending already, so nothing was recorded and no email was sent.
+ */
+export interface AdminAccountDeletionStarted {
+  deletionDueAt: string;
+  alreadyPending: boolean;
+}
+
+/** One account in Pending Deletion, as the Admin page lists it (`AdminPendingDeletionDto`). */
+export interface AdminPendingDeletion {
+  requestId: string;
+  userId: string;
+  email: string;
+  displayName: string;
+  requestedAt: string;
+  dueAt: string;
+  source: 'selfService' | 'admin';
+  /** Null for self-service, and for an Admin request whose Admin account has since gone. */
+  requestedByAdminEmail: string | null;
+  reason: string | null;
+  /** Set once the cleanup pass has claimed the request; it can no longer be cancelled. */
+  startedAt: string | null;
+  /** When and why the latest attempt to move the request on was refused. */
+  stuckAt: string | null;
+  stuckCause: string | null;
+}
+
 export interface FeatureFlag {
   id: number;
   key: string;
@@ -1225,6 +1253,19 @@ export const api = {
   /** PUT /api/admin/users/:userId/role */
   setAdminUserRole(userId: string, role: string): Promise<AdminUser> {
     return request(`/api/admin/users/${userId}/role`, { method: 'PUT', json: { role } });
+  },
+
+  /**
+   * POST /api/admin/users/:userId/deletion — starts an account deletion for a User who asked by
+   * email, recording the reason. The User is emailed the same cancel link as self-service.
+   */
+  requestAdminUserDeletion(userId: string, reason: string): Promise<AdminAccountDeletionStarted> {
+    return request(`/api/admin/users/${userId}/deletion`, { method: 'POST', json: { reason } });
+  },
+
+  /** GET /api/admin/pending-deletions — every account in Pending Deletion, soonest due first */
+  getAdminPendingDeletions(signal?: AbortSignal): Promise<AdminPendingDeletion[]> {
+    return request('/api/admin/pending-deletions', { signal });
   },
 
   /** GET /api/admin/feature-flags — all flags regardless of enabled state */

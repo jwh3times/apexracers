@@ -45,6 +45,16 @@ describe('PrivacyPolicyPage', () => {
     expect(text).toMatch(/can then be used to\s+register a new account/);
   });
 
+  it('says an emailed request starts the same deletion, cancel link included', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    const text = container.textContent ?? '';
+    expect(text).toMatch(/email us from your\s+account's address/);
+    expect(text).toMatch(/we start the deletion for you/);
+    expect(text).toMatch(
+      /exactly as\s+one you start yourself, including the email with the link that cancels it/
+    );
+  });
+
   it('states the retention periods that bound what deletion cannot reach', () => {
     const { container } = render(<PrivacyPolicyPage />);
     const text = container.textContent ?? '';

@@ -1,9 +1,15 @@
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, type MockInstance } from 'vitest';
 import AdminPage from './AdminPage';
-import { api } from '../../services/api';
-import type { AdminUser, FeatureFlag } from '../../services/api';
+import { api, ApiError } from '../../services/api';
+import type {
+  AdminAccountDeletionStarted,
+  AdminPendingDeletion,
+  AdminUser,
+  FeatureFlag,
+} from '../../services/api';
+import { deletionDateLabel } from '../../utils/accountDeletion';
 
 vi.mock('../../services/api', async importOriginal => {
   const { mockApiModule } = await import('../../test/apiMock');
@@ -272,5 +278,183 @@ describe('AdminPage', () => {
     await user.click(screen.getByRole('button', { name: /^delete$/i }));
     expect(vi.mocked(api.deleteFeatureFlag)).not.toHaveBeenCalled();
     expect(screen.getByText('new.ui')).toBeInTheDocument();
+  });
+});
+
+// ── Account deletion (#635) ─────────────────────────────────────────────────
+
+describe('AdminPage account deletion', () => {
+  const selfService: AdminPendingDeletion = {
+    requestId: 'r1',
+    userId: 'u3',
+    email: 'carol@example.com',
+    displayName: 'Carol',
+    requestedAt: '2026-12-01T12:00:00Z',
+    dueAt: '2026-12-08T12:00:00Z',
+    source: 'selfService',
+    requestedByAdminEmail: null,
+    reason: null,
+    startedAt: '2026-12-08T12:30:00Z',
+    stuckAt: '2026-12-08T12:30:00Z',
+    stuckCause: 'AccountDeletionCleanup.JournalUnavailable',
+  };
+  const byAdmin: AdminPendingDeletion = {
+    requestId: 'r2',
+    userId: 'u4',
+    email: 'dave@example.com',
+    displayName: 'Dave',
+    requestedAt: '2026-12-02T12:00:00Z',
+    dueAt: '2026-12-09T12:00:00Z',
+    source: 'admin',
+    requestedByAdminEmail: 'operator@example.com',
+    reason: 'Emailed from the account address.',
+    startedAt: null,
+    stuckAt: null,
+    stuckCause: null,
+  };
+
+  let requestDeletion: MockInstance<typeof api.requestAdminUserDeletion>;
+  let getPending: MockInstance<typeof api.getAdminPendingDeletions>;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(api, 'getAdminUsers').mockResolvedValue(mockUsers);
+    requestDeletion = vi.spyOn(api, 'requestAdminUserDeletion');
+    getPending = vi
+      .spyOn(api, 'getAdminPendingDeletions')
+      .mockResolvedValue([selfService, byAdmin]);
+  });
+
+  const started = (alreadyPending: boolean): AdminAccountDeletionStarted => ({
+    deletionDueAt: '2026-12-14T12:00:00Z',
+    alreadyPending,
+  });
+
+  async function openDeletionFor(email: string) {
+    const user = userEvent.setup();
+    render(<AdminPage />);
+    await waitFor(() => screen.getByText(email));
+    await user.click(screen.getByRole('button', { name: `Delete account for ${email}` }));
+    return user;
+  }
+
+  it('starts a deletion for the named User with the typed reason and says when it is due', async () => {
+    requestDeletion.mockResolvedValue(started(false));
+    const user = await openDeletionFor('alice@example.com');
+
+    await user.type(
+      screen.getByRole('textbox', { name: /reason/i }),
+      '  Asked by email on 7 December.  '
+    );
+    await user.click(screen.getByRole('button', { name: /start deletion/i }));
+
+    // Sent trimmed, as the server records it.
+    expect(requestDeletion).toHaveBeenCalledWith('u1', 'Asked by email on 7 December.');
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      `alice@example.com is scheduled for deletion on ${deletionDateLabel('2026-12-14T12:00:00Z')}`
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(/emailed a link that cancels it/);
+    expect(screen.queryByRole('textbox', { name: /reason/i })).not.toBeInTheDocument();
+  });
+
+  it('says so, and claims no email, when the account was already pending', async () => {
+    requestDeletion.mockResolvedValue(started(true));
+    const user = await openDeletionFor('alice@example.com');
+
+    await user.type(screen.getByRole('textbox', { name: /reason/i }), 'Asked again.');
+    await user.click(screen.getByRole('button', { name: /start deletion/i }));
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(
+      `alice@example.com was already scheduled for deletion on ${deletionDateLabel('2026-12-14T12:00:00Z')}`
+    );
+    expect(status).toHaveTextContent(/no new email was sent/);
+    expect(status).not.toHaveTextContent(/have been emailed/);
+  });
+
+  it('will not start a deletion until a reason is typed', async () => {
+    const user = await openDeletionFor('alice@example.com');
+
+    expect(screen.getByRole('button', { name: /start deletion/i })).toBeDisabled();
+    await user.type(screen.getByRole('textbox', { name: /reason/i }), '   ');
+    expect(screen.getByRole('button', { name: /start deletion/i })).toBeDisabled();
+    expect(requestDeletion).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's refusal and keeps the form open", async () => {
+    requestDeletion.mockRejectedValue(
+      new ApiError(400, "This is the only Admin account, so it can't be deleted.")
+    );
+    const user = await openDeletionFor('bob@example.com');
+
+    await user.type(screen.getByRole('textbox', { name: /reason/i }), 'Asked to leave.');
+    await user.click(screen.getByRole('button', { name: /start deletion/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/only Admin account/);
+    expect(screen.getByRole('textbox', { name: /reason/i })).toHaveValue('Asked to leave.');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('closes the form without asking anything when cancelled', async () => {
+    const user = await openDeletionFor('alice@example.com');
+
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }));
+
+    expect(screen.queryByRole('textbox', { name: /reason/i })).not.toBeInTheDocument();
+    expect(requestDeletion).not.toHaveBeenCalled();
+  });
+
+  async function openPendingTab() {
+    const user = userEvent.setup();
+    render(<AdminPage />);
+    await waitFor(() => screen.getByText('alice@example.com'));
+    await user.click(screen.getByRole('button', { name: /pending deletions/i }));
+  }
+
+  it('lists each pending deletion with its due date, source and state', async () => {
+    await openPendingTab();
+
+    const carol = (await screen.findByText('carol@example.com')).closest('tr')!;
+    expect(carol).toHaveTextContent(deletionDateLabel('2026-12-08T12:00:00Z'));
+    expect(carol).toHaveTextContent('Self-service');
+    expect(carol).toHaveTextContent(/under way since/i);
+    expect(carol).toHaveTextContent(/stuck since/i);
+    expect(carol).toHaveTextContent('AccountDeletionCleanup.JournalUnavailable');
+
+    const dave = screen.getByText('dave@example.com').closest('tr')!;
+    expect(dave).toHaveTextContent(deletionDateLabel('2026-12-09T12:00:00Z'));
+    expect(dave).toHaveTextContent('Admin (operator@example.com)');
+    expect(dave).toHaveTextContent('Emailed from the account address.');
+    expect(dave).toHaveTextContent(/cancellable/i);
+    expect(dave).not.toHaveTextContent(/stuck/i);
+  });
+
+  it('names the Admin as gone when their account has since been removed', async () => {
+    getPending.mockResolvedValue([{ ...byAdmin, requestedByAdminEmail: null }]);
+    await openPendingTab();
+
+    expect((await screen.findByText('dave@example.com')).closest('tr')!).toHaveTextContent(
+      'Admin (account removed)'
+    );
+  });
+
+  it('says when no account is pending deletion', async () => {
+    getPending.mockResolvedValue([]);
+    await openPendingTab();
+
+    expect(await screen.findByText(/no accounts are pending deletion/i)).toBeInTheDocument();
+  });
+
+  it("shows the server's message when the pending deletions could not be loaded", async () => {
+    getPending.mockRejectedValue(new ApiError(503, 'The list is unavailable right now.'));
+    await openPendingTab();
+
+    expect(await screen.findByText('The list is unavailable right now.')).toBeInTheDocument();
+  });
+
+  it('passes an abort signal so leaving the tab cancels the read', async () => {
+    await openPendingTab();
+
+    expect(getPending).toHaveBeenCalledWith(expect.any(AbortSignal));
   });
 });

@@ -9,6 +9,9 @@ public record ConfirmEmailChangeRequest(Guid UserId, string NewEmail, string Tok
 public record UpdateRoleRequest(string Role);
 public record UpdateThemeRequest(string ThemePreference);
 public record AdminUpdateUserRoleRequest(string Role);
+
+/// <summary>An Admin starting an account deletion for a User who asked by email (#635).</summary>
+public record AdminRequestAccountDeletionRequest(string? Reason);
 public record CreateFeatureFlagRequest(string Key, string Name, string? Description, bool IsEnabled, string MinimumRole);
 public record UpdateFeatureFlagRequest(string Name, string? Description, bool IsEnabled, string MinimumRole);
 public record RefreshRequest(string RefreshToken);

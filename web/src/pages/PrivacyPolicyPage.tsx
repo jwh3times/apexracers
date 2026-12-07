@@ -111,7 +111,9 @@ export default function PrivacyPolicyPage() {
           We keep your account data for as long as your account exists. You can delete your account
           yourself in Settings, under Delete account, by entering your current password and typing
           your email address to confirm. If you can&apos;t do that, email us from your
-          account&apos;s address at the address in section 9.
+          account&apos;s address at the address in section 9 and we start the deletion for you. A
+          request we start for you works exactly as one you start yourself, including the email with
+          the link that cancels it.
         </p>
         <p className={`${body} mt-3`}>
           A deletion request takes effect straight away: every session on every device is signed
