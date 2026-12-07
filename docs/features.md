@@ -149,7 +149,9 @@ again. The only Admin cannot delete their account. An account linked to a Driver
 too: its Driver data stops being used the moment deletion is requested, and comes back unchanged if
 the deletion is cancelled. When the 7 days end, the background pass first records the deletion in
 the independent enforcement journal, then erases the account's own Driver data within 7 days. If
-the journal is unavailable, the deletion waits, still pending, and the pass tries again.
+the journal is unavailable, the deletion waits and the pass tries again. Signing in can still
+cancel it then only while the journal confirms it recorded nothing; once the journal has recorded
+the deletion, it can no longer be cancelled.
 
 The application uses local account authentication with JWT access tokens and rotating
 refresh tokens. Users have one role at a time: `Standard`, `Beta`, `Alpha`, or `Admin`.
