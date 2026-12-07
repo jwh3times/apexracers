@@ -15,6 +15,12 @@ public sealed class DriverAuthorityStore(AppDbContext db, TimeProvider timeProvi
         await db.Set<DriverAuthorizationGrant>().AsNoTracking().SingleOrDefaultAsync(g =>
             g.UserId == scope.UserId && g.CustomerId == scope.CustomerId && g.Provenance == scope.Provenance, ct);
 
+    /// <summary>The association a User-wide deletion is rooted on: the User's grant with the lowest
+    /// id, active or not, so every retry finds the same one. Null when the User has never held one.</summary>
+    public async Task<DriverAuthorizationGrant?> FindUserDeletionRootAsync(Guid userId, CancellationToken ct = default) =>
+        await db.Set<DriverAuthorizationGrant>().AsNoTracking().Where(g => g.UserId == userId)
+            .OrderBy(g => g.Id).FirstOrDefaultAsync(ct);
+
     public async Task<bool> HasAssociationAsync(Guid userId, CancellationToken ct = default) =>
         await db.Set<DriverAuthorizationGrant>().AnyAsync(g => g.UserId == userId && g.BindingActive, ct);
 
@@ -37,7 +43,7 @@ public sealed class DriverAuthorityStore(AppDbContext db, TimeProvider timeProvi
     public async Task<DriverAccess?> ResolveAsync(DriverScope scope, DriverConsentScope purpose, CancellationToken ct = default)
     {
         var grant = await FindGrantAsync(scope, ct);
-        return grant is not null && IsAuthorized(grant, purpose) && await db.Users.AnyAsync(u => u.Id == scope.UserId, ct)
+        return grant is not null && IsAuthorized(grant, purpose) && await AdmitsDriverAccessAsync(scope.UserId, ct)
             ? Access(grant, purpose) : null;
     }
 
@@ -61,7 +67,7 @@ public sealed class DriverAuthorityStore(AppDbContext db, TimeProvider timeProvi
         var enforcement = await journal.ReadCurrentAsync(proof.Scope, ct);
         if (!enforcement.Available || enforcement.PendingIntents.Count != 0)
             throw new InvalidOperationException("Driver enforcement is unavailable.");
-        if (!await db.Users.AnyAsync(u => u.Id == proof.Scope.UserId, ct))
+        if (!await AdmitsDriverAccessAsync(proof.Scope.UserId, ct))
             throw new InvalidOperationException("Driver authorization is unavailable.");
         if (await db.Set<DriverLifecycleOperation>().AnyAsync(o => o.Kind == DriverLifecycleKind.DeleteUser
             && db.Set<DriverAuthorizationGrant>().Any(g => g.Id == o.GrantId && g.UserId == proof.Scope.UserId), ct))
@@ -258,7 +264,7 @@ public sealed class DriverAuthorityStore(AppDbContext db, TimeProvider timeProvi
         if (!enforcement.Allows(access.Revision, access.Purpose)) return null;
         var grant = await LoadGrantAsync(access.Scope, ct);
         if (grant is null || grant.Id != access.GrantId || grant.Revision != access.Revision || !IsAuthorized(grant, access.Purpose)
-            || !await db.Users.AnyAsync(u => u.Id == access.Scope.UserId, ct))
+            || !await AdmitsDriverAccessAsync(access.Scope.UserId, ct))
             return null;
         var now = timeProvider.GetUtcNow();
         var admission = new DriverPublicationAdmission
@@ -341,7 +347,7 @@ public sealed class DriverAuthorityStore(AppDbContext db, TimeProvider timeProvi
             throw new InvalidOperationException("Driver enforcement is unavailable.");
         var grant = await LoadGrantAsync(access.Scope, ct);
         if (grant is null || grant.Id != access.GrantId || grant.Revision != access.Revision || !IsAuthorized(grant, access.Purpose)
-            || !await db.Users.AnyAsync(u => u.Id == access.Scope.UserId, ct))
+            || !await AdmitsDriverAccessAsync(access.Scope.UserId, ct))
             throw new InvalidOperationException("Driver authorization is unavailable.");
         var copy = new DriverTrackedCopy
         {
@@ -387,6 +393,13 @@ public sealed class DriverAuthorityStore(AppDbContext db, TimeProvider timeProvi
         await transaction.CommitAsync(ct);
         return removed;
     }
+
+    /// <summary>The User still exists and isn't in Pending Deletion (#634). Driver access stops when
+    /// deletion is requested, not when the grace period ends; cancelling the request restores it,
+    /// since nothing is done to the grants until the User-wide deletion starts.</summary>
+    private Task<bool> AdmitsDriverAccessAsync(Guid userId, CancellationToken ct) =>
+        db.Users.AnyAsync(u => u.Id == userId
+            && !db.AccountDeletionRequests.Any(r => r.UserId == userId && r.CancelledAt == null), ct);
 
     private async Task LockAsync(CancellationToken ct)
     {

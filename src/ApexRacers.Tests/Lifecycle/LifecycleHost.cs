@@ -176,6 +176,14 @@ internal static class LifecycleHost
             var result = await Authority(context).TransitionAsync(SyntheticLifecycleActors.Scope, kind, operationId, context.RequestAborted);
             return Results.Json(result, statusCode: result.Completed ? 200 : 202);
         });
+        // The ordinary cleanup's due account-deletion pass, through this host's journal and observer.
+        app.MapPost("/account-deletion/run-due", async (HttpContext context) =>
+        {
+            var db = context.RequestServices.GetRequiredService<AppDbContext>();
+            var progress = await new AccountDeletionCleanup(db, Authority(context), TimeProvider.System)
+                .RunAsync(new EvidenceCopyLifecycle(db, TimeProvider.System), context.RequestAborted);
+            return Results.Json(progress);
+        });
         app.MapPost("/copy/{id}", async (string id, HttpContext context) =>
         {
             var authority = Authority(context);

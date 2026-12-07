@@ -335,6 +335,7 @@ builder.Services.AddHostedService<OutboundEmailDispatcher>();
 builder.Services.AddHostedService<SignInThrottleCleanupService>();
 
 builder.Services.AddScoped<AccountDeletionService>();
+builder.Services.AddScoped<AccountDeletionCleanup>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AdminSeedService>();
 

@@ -66,12 +66,14 @@ public class ExternalDataCacheCleanupService(IServiceScopeFactory scopeFactory, 
                 await PurgeUnclassifiedAsync(db, stoppingToken);
                 var lifecycle = new EvidenceCopyLifecycle(db, TimeProvider.System);
                 await lifecycle.ReconcileAsync(stoppingToken);
-                // Due account deletions for Users with no Driver grant: each removal is its own
-                // transaction, so one refused account never holds up another.
-                var deletions = await scope.ServiceProvider.GetRequiredService<AccountDeletionService>()
-                    .RemoveDueAsync(lifecycle, stoppingToken);
-                if (deletions > 0)
-                    logger.LogInformation("Removed {Count} accounts whose deletion fell due.", deletions);
+                // Due account deletions, one User at a time so one refusal never holds up another.
+                // A User with Driver grants has the User-wide deletion started here; the next
+                // pass's reconcile above removes the account once that operation completes.
+                var deletions = await scope.ServiceProvider.GetRequiredService<AccountDeletionCleanup>()
+                    .RunAsync(lifecycle, stoppingToken);
+                if (deletions.Removed > 0 || deletions.Started > 0)
+                    logger.LogInformation("Removed {Removed} accounts whose deletion fell due, and started or carried on deleting {Started} with Driver grants.",
+                        deletions.Removed, deletions.Started);
                 await new DriverReferenceStore(db, TimeProvider.System, scope.ServiceProvider.GetRequiredService<IDriverEnforcementJournal>()).ReconcileAsync(stoppingToken);
                 await new DriverAuthorityStore(db, TimeProvider.System).RemoveDueCopiesAsync(stoppingToken);
                 await new DriverAuthorityStore(db, TimeProvider.System).RemoveExpiredExplanationsAsync(stoppingToken);

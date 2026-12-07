@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "matrixSource": "docs/design/driver-acceptance-and-rollout.md",
-  "matrixSourceSha256": "63a1bd47aca146dca601b4da152e478074d20bccd842af5b29ad006c7397b70c",
+  "matrixSourceSha256": "f92bc851f20fd4aee07d385accaa936f986a00eb2a78030f5a327d8d5715821c",
   "rows": [
     {
       "id": "AUTH-01",
@@ -466,10 +466,14 @@
     },
     {
       "id": "COPY-04",
-      "requirement": "Explicit User deletion stops access immediately and erases owned live data within 7 days and backup copies within 14 days. It never receives the dormant grace; earlier applicable deadlines win.",
+      "requirement": "Explicit User deletion stops Driver-data access at the request. The grace period that follows is a window in which the User can cancel and nothing is processed; it is not the dormant grace, and deletion never receives the dormant grace. Owned live data is erased within 7 days of the grace period ending, at most 14 days from the request, and backup copies within 14 days of the grace period ending; earlier applicable deadlines win.",
       "backend": [
         "ApexRacers.Tests.Services.PrivateUploadLifecycleTests.UserWideDeletionCoversHistoryTightensDormancyAndSeparatelyReportsBackupExpiry",
-        "ApexRacers.Tests.Services.PrivateUploadLifecycleTests.DeletionBoundariesNeverExtendLiveDeadlineOrClaimBackupExpiry"
+        "ApexRacers.Tests.Services.PrivateUploadLifecycleTests.DeletionBoundariesNeverExtendLiveDeadlineOrClaimBackupExpiry",
+        "ApexRacers.Tests.Services.AccountDeletionDriverGrantTests.Driver_access_stops_at_the_request_and_a_cancel_restores_it_with_the_grant_untouched",
+        "ApexRacers.Tests.Services.AccountDeletionDriverGrantTests.A_due_request_starts_DeleteUser_journal_first_and_the_cleanup_then_removes_the_account",
+        "ApexRacers.Tests.Services.AccountDeletionDriverGrantTests.With_the_journal_unavailable_a_due_request_stays_pending_and_stuck_and_a_later_pass_starts_it",
+        "ApexRacers.Tests.Lifecycle.DriverLifecycleHttpTests.Account_deletion_stops_private_output_at_the_request_and_deletes_journal_first_once_due"
       ],
       "browser": [],
       "scope": "Controlled synthetic owned modules and enumerated fixture paths only; legacy Driver routes remain resource-fenced.",
@@ -479,7 +483,11 @@
       ],
       "minimumBackendCases": {
         "ApexRacers.Tests.Services.PrivateUploadLifecycleTests.UserWideDeletionCoversHistoryTightensDormancyAndSeparatelyReportsBackupExpiry": 1,
-        "ApexRacers.Tests.Services.PrivateUploadLifecycleTests.DeletionBoundariesNeverExtendLiveDeadlineOrClaimBackupExpiry": 6
+        "ApexRacers.Tests.Services.PrivateUploadLifecycleTests.DeletionBoundariesNeverExtendLiveDeadlineOrClaimBackupExpiry": 6,
+        "ApexRacers.Tests.Services.AccountDeletionDriverGrantTests.Driver_access_stops_at_the_request_and_a_cancel_restores_it_with_the_grant_untouched": 1,
+        "ApexRacers.Tests.Services.AccountDeletionDriverGrantTests.A_due_request_starts_DeleteUser_journal_first_and_the_cleanup_then_removes_the_account": 1,
+        "ApexRacers.Tests.Services.AccountDeletionDriverGrantTests.With_the_journal_unavailable_a_due_request_stays_pending_and_stuck_and_a_later_pass_starts_it": 1,
+        "ApexRacers.Tests.Lifecycle.DriverLifecycleHttpTests.Account_deletion_stops_private_output_at_the_request_and_deletes_journal_first_once_due": 1
       }
     },
     {

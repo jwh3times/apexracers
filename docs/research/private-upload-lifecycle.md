@@ -74,7 +74,11 @@ operation: the cleanup pass runs it, set-based, for every User whose DeleteUser 
 lifecycle lock (#631). Private upload copies it finds keep the pass's own removal eligibility. The
 User-delete fence still decides whether the User row may go: a User who holds no Driver grant
 passes it, while a grant without completed User-wide deletion refuses it and the whole removal
-rolls back. Opaque prototype payloads retain their stricter
+rolls back. A self-service account deletion (#634) starts DeleteUser only when its grace period
+ends, through `AccountDeletionCleanup`, so its loss clock is the grace end rather than the request:
+owned sources fall due within seven days of it, at most fourteen from the request. During the
+grace period the grants are untouched and Driver access is refused for the open request alone.
+Opaque prototype payloads retain their stricter
 24-hour ceiling. Independently justified official Fields survive Personal loss and User deletion.
 
 `InspectUserAsync` separates durable withdrawal, retained/overdue work, verified live erasure,

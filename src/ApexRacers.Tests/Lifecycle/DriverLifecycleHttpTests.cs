@@ -6,6 +6,7 @@ using System.Text.Json;
 using ApexRacers.Core;
 using ApexRacers.Core.Models;
 using ApexRacers.Api.Services;
+using ApexRacers.Data;
 using ApexRacers.Tests.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -383,6 +384,108 @@ public sealed class DriverLifecycleHttpTests(PostgreSqlFixture fixture)
             Assert.Single(after.Operations);
             Assert.Equal(2, after.Cleanup.Length);
             Assert.All(after.Cleanup, work => Assert.Equal(after.Operations[0].OriginalLossAt, work.OriginalLossAt));
+        });
+
+    [Fact]
+    public Task Account_deletion_stops_private_output_at_the_request_and_deletes_journal_first_once_due() =>
+        LifecycleTopology.RunAsync(fixture, "account-deletion-with-grants", ["COPY-04", "AUTH-03"], async test =>
+        {
+            var ct = test.CancellationToken;
+            await test.GrantAsync();
+            using (var before = await test.ReadAsync("before-request"))
+            {
+                Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+                await before.Content.ReadAsStringAsync(ct);
+            }
+            await test.WaitAsync("before-request", "checkpointed");
+
+            // The ordinary API records the request (AccountDeletionHttpTests); this topology hosts
+            // no Identity stack, so the row is written as that route writes it.
+            var requestedAt = DateTimeOffset.UtcNow;
+            var cancelled = Guid.NewGuid();
+            await using (var db = test.OpenPrimary())
+            {
+                db.AccountDeletionRequests.Add(new AccountDeletionRequest
+                {
+                    Id = cancelled, UserId = SyntheticLifecycleActors.Owner, RequestedAt = requestedAt,
+                    DueAt = requestedAt.AddDays(7), Source = AccountDeletionSource.SelfService,
+                });
+                await db.SaveChangesAsync(ct);
+            }
+            // Straight away, on the other process: no private output, no new copy.
+            using (var pending = await test.ReadAsync("pending"))
+                await AssertUnavailableAsync(pending);
+            using (var copy = await test.Coordinator.Client.PostAsync("/copy/pending", null, ct))
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, copy.StatusCode);
+
+            // Cancelling during the grace period restores the same grant and its output.
+            var grantBefore = (await test.SnapshotAsync()).Grants.Single();
+            await using (var db = test.OpenPrimary())
+                await db.AccountDeletionRequests.Where(r => r.Id == cancelled)
+                    .ExecuteUpdateAsync(u => u.SetProperty(r => r.CancelledAt, DateTimeOffset.UtcNow), ct);
+            using (var restored = await test.ReadAsync("after-cancel"))
+            {
+                Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+                Assert.Contains("Synthetic Owner", await restored.Content.ReadAsStringAsync(ct));
+            }
+            await test.WaitAsync("after-cancel", "checkpointed");
+            var grantAfter = (await test.SnapshotAsync()).Grants.Single();
+            Assert.Equal((grantBefore.Id, grantBefore.Revision, true), (grantAfter.Id, grantAfter.Revision, grantAfter.ProofValid));
+
+            // A second request whose grace period has ended.
+            var due = Guid.NewGuid();
+            await using (var db = test.OpenPrimary())
+            {
+                db.AccountDeletionRequests.Add(new AccountDeletionRequest
+                {
+                    Id = due, UserId = SyntheticLifecycleActors.Owner, RequestedAt = DateTimeOffset.UtcNow.AddDays(-7),
+                    DueAt = DateTimeOffset.UtcNow.AddSeconds(-1), Source = AccountDeletionSource.SelfService,
+                });
+                await db.SaveChangesAsync(ct);
+            }
+
+            // The journal refuses the append and confirms it holds nothing: nothing starts, the
+            // request is handed back, and it says why.
+            await test.FaultAsync("journal-append-before");
+            Assert.Equal(new AccountDeletionProgress(0, 0), await test.RunDueAccountDeletionsAsync());
+            DateTimeOffset dueAt;
+            await using (var db = test.OpenPrimary())
+            {
+                var stuck = await db.AccountDeletionRequests.AsNoTracking().SingleAsync(r => r.Id == due, ct);
+                Assert.Null(stuck.StartedAt);
+                Assert.NotNull(stuck.StuckAt);
+                Assert.Equal(AccountDeletionCleanup.JournalRefused, stuck.StuckCause);
+                dueAt = stuck.DueAt;
+            }
+            Assert.Null((await test.Journal.ReadUserAsync(SyntheticLifecycleActors.Owner, ct)).Deletion);
+            Assert.Empty((await test.SnapshotAsync()).Operations);
+
+            await test.ClearFaultAsync("journal-append-before");
+            Assert.Equal(new AccountDeletionProgress(0, 1), await test.RunDueAccountDeletionsAsync());
+            var veto = (await test.Journal.ReadUserAsync(SyntheticLifecycleActors.Owner, ct)).Deletion;
+            Assert.NotNull(veto);
+            Assert.Equal((due, DriverLifecycleKind.DeleteUser), (veto.OperationId, veto.Kind));
+            var deleted = await test.SnapshotAsync();
+            var operation = deleted.Operations.Single();
+            Assert.Equal((due, veto.OriginalLossAt), (operation.Id, operation.OriginalLossAt));
+            Assert.NotNull(operation.CompletedAt);
+            // The loss clock is the grace end, however late the pass ran, so owned live data is due
+            // within 7 days of it, as COPY-04 requires.
+            Assert.Equal(dueAt, veto.OriginalLossAt);
+            Assert.NotEmpty(deleted.Cleanup);
+            Assert.All(deleted.Cleanup, w => Assert.InRange(w.DueAt, dueAt, dueAt.AddDays(7)));
+            Assert.False(deleted.Grants.Single().BindingActive);
+
+            // The ordinary copy cleanup then removes the account, which keeps the output closed.
+            await using (var db = test.OpenPrimary())
+            {
+                await new EvidenceCopyLifecycle(db, TimeProvider.System).ReconcileAsync(ct);
+                Assert.False(await db.Users.AnyAsync(u => u.Id == SyntheticLifecycleActors.Owner, ct));
+                Assert.Empty(await db.AccountDeletionRequests.AsNoTracking().Where(r => r.UserId == SyntheticLifecycleActors.Owner).ToListAsync(ct));
+            }
+            using (var gone = await test.ReadAsync("after-deletion"))
+                await AssertUnavailableAsync(gone);
+            Assert.Equal(new AccountDeletionProgress(0, 0), await test.RunDueAccountDeletionsAsync());
         });
 
     private static async Task AssertUnavailableAsync(HttpResponseMessage response)

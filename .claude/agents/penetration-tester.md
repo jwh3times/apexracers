@@ -166,9 +166,11 @@ mechanism and grants no access by itself — verify that claim along with the ex
 **Self-service account deletion and Pending Deletion (#632)**
 
 - `POST /api/auth/request-deletion` — `[Authorize]`; takes `{ currentPassword, confirmEmail }` and
-  returns `{ deletionDueAt }` (seven days out). It refuses a wrong password, a mistyped email, the
-  last Admin and a User holding a Driver grant; on success it revokes every refresh token and forgets
-  every known device.
+  returns `{ deletionDueAt }` (seven days out). It refuses a wrong password, a mistyped email and the
+  last Admin; on success it revokes every refresh token and forgets every known device. A User
+  holding a Driver grant can ask too (#634): while the request is open, `DriverAuthorityStore`
+  refuses that User's Driver access (resolve, admission, copy commit, grant). Test that no Driver
+  output reaches them between the request and a cancel.
 - `POST /api/auth/login` — a correct password for an account in Pending Deletion returns `409`
   `{ code: "ACCOUNT_PENDING_DELETION", message, deletionDueAt }` with `no-store` and no session.
 - `POST /api/auth/cancel-deletion` — no `[Authorize]`; takes the same `{ email, password }` as
