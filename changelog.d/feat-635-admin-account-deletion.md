@@ -16,3 +16,9 @@
 
 - The Privacy Policy says an email request from the account's address starts the same deletion,
   including the email with the link that cancels it.
+
+### Fixed
+
+- The notifications bell's accessible name now includes its alert count ("Notifications, 2
+  alerts") whenever the badge shows one. Before, a screen reader announced only "Notifications",
+  which didn't match the visible count.
