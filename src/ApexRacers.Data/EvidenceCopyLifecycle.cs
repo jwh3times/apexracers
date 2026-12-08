@@ -247,8 +247,12 @@ public sealed class EvidenceCopyLifecycle(AppDbContext db, TimeProvider clock, I
 
     /// <summary>Remove everything one User owns, in its own coordinated transaction. The cleanup
     /// pass runs the same removal for each User with a completed DeleteUser operation; a User who
-    /// holds no Driver grant has nothing journal-protected to close first. PostgreSQL still refuses
-    /// the User row while any grant lacks completed User-wide enforcement.</summary>
+    /// holds no Driver grant has nothing journal-protected to close first. PostgreSQL's User-delete
+    /// fence (<c>check_user_erasure</c>) still refuses the User row, and the whole removal rolls
+    /// back, while any grant is open or has no completed User-wide deletion, while a publication
+    /// admission on those grants is unfinished, or while an unfinished publication release names
+    /// the User as recipient or dependency. A grantless User is still refused while such a release
+    /// names them.</summary>
     public async Task RemoveUserAsync(Guid userId, CancellationToken ct = default)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);

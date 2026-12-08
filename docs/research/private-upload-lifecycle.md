@@ -72,12 +72,15 @@ name; explanatory proof authority is cleared. That removal of a User's owned dat
 operation: the cleanup pass runs it, set-based, for every User whose DeleteUser has completed, and
 `EvidenceCopyLifecycle.RemoveUserAsync` runs it for one User in its own transaction under the
 lifecycle lock (#631). Private upload copies it finds keep the pass's own removal eligibility. The
-User-delete fence still decides whether the User row may go: a User who holds no Driver grant
-passes it, while a grant without completed User-wide deletion refuses it and the whole removal
-rolls back. A self-service account deletion (#634) starts DeleteUser only when its grace period
-ends, through `AccountDeletionCleanup`, so its loss clock is the grace end rather than the request:
-owned sources fall due within seven days of it, at most fourteen from the request. During the
-grace period the grants are untouched and Driver access is refused for the open request alone.
+User-delete fence (`check_user_erasure`) still decides whether the User row may go. It refuses the
+row while any of the User's grants is still open or has no completed User-wide deletion, while a
+publication admission on one of those grants is unfinished, or while an unfinished publication
+release names the User as its recipient or as a dependency, and the whole removal then rolls back.
+A grantless User passes the grant and admission checks but is still refused while an unfinished
+release names them. A self-service account deletion (#634) starts DeleteUser only when its grace
+period ends, through `AccountDeletionCleanup`, so its loss clock is the grace end rather than the
+request: owned sources fall due within seven days of it, at most fourteen from the request. During
+the grace period the grants are untouched and Driver access is refused for the open request alone.
 Opaque prototype payloads retain their stricter
 24-hour ceiling. Independently justified official Fields survive Personal loss and User deletion.
 
