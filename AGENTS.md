@@ -535,7 +535,7 @@ Both stacks enforce **85%** coverage; changes aren't done until it passes. The `
 
 - **Frontend (Vitest):** thresholds (statements/branches/functions/lines) in `vite.config.ts`; CI also
   runs `npx prettier --check .` (the `Format` job — unformatted files block deploy) and `npm run lint`
-  (the `Lint` job, Oxlint correctness rules — a required status check since 2026-09-19) from `web/`.
+  (the `Lint` job, Oxlint correctness rules — a required status check) from `web/`.
   Run: `cd web && npx vitest run --coverage`.
 - **Backend (.NET, xUnit in `src/ApexRacers.Tests/`):** 85% **line and branch** (CI gates both —
   `irongut/CodeCoverageSummary` for line, a `branch-rate` step for branch). Test services + `Core`

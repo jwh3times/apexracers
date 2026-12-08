@@ -130,9 +130,11 @@ Why the minimum is 0:
 - At 0.25 vCPU / 0.5 GiB the free grant covers about 200 awake hours a month.
 
 Rules:
-- If uptime monitoring comes back, use one region at a 30-minute or longer interval, with a timeout
-  of 30 seconds or more. A cold start takes about 23 seconds from scheduling to `Application
-  started`.
+- If uptime monitoring comes back, use one region with a timeout of 60 seconds or more. A cold start
+  takes about 22 seconds (median) from scheduling to `Application started`, and up to about 47
+  seconds, or 57 for a deploy. An HTTP check every 30 minutes keeps the app awake past the free
+  grant, and an hourly one lands about at it. A TCP or SSL check is not proven to leave the app
+  asleep.
 - Before raising the minimum, find what keeps the replica awake. Split the request log by client
   address, and pass `--offset` to `az monitor app-insights query`, whose default window is one hour.
 - Peak working set measured 416 MiB, close to the 0.5 GiB limit.
