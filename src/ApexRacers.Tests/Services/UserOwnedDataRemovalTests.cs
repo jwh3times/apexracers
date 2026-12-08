@@ -183,7 +183,11 @@ public sealed class UserOwnedDataRemovalTests
 }
 
 /// <summary>The same operation against the migrated PostgreSQL schema, where the User erasure trigger
-/// decides whether the User row may go: freely for a User with no grant, never while a grant is open.</summary>
+/// (<c>check_user_erasure</c>) decides whether the User row may go. It refuses the row while any
+/// grant is open or has no completed User-wide deletion, while a publication admission on those
+/// grants is unfinished, or while an unfinished publication release names the User as recipient or
+/// dependency. These tests pin the grant condition: a grantless User named by no release goes, and
+/// an open grant refuses the removal.</summary>
 [Collection(PostgreSqlCollection.Name)]
 public sealed class UserOwnedDataRemovalPostgreSqlTests(PostgreSqlFixture postgres)
 {
