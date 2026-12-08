@@ -15,6 +15,18 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.2] - 2026-12-08
+
+### Changed
+
+- Contributor docs: the private-upload lifecycle research note, the `RemoveUserAsync` summary and
+  the PostgreSQL User-removal test summary now describe the whole User-delete fence (#640). They
+  said a User with no Driver grant always passes it. The fence also refuses the account while a
+  publication admission on the User's grants is unfinished, or while an unfinished publication
+  release names the User, so a User with no grant can still be refused.
+
+  No product behavior changes.
+
 ## [16.4.1] - 2026-12-07
 
 ### Changed
@@ -2953,7 +2965,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.1...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.2...HEAD
+[16.4.2]: https://github.com/jwh3times/apexracers/compare/v16.4.1...v16.4.2
 [16.4.1]: https://github.com/jwh3times/apexracers/compare/v16.4.0...v16.4.1
 [16.4.0]: https://github.com/jwh3times/apexracers/compare/v16.3.5...v16.4.0
 [16.3.5]: https://github.com/jwh3times/apexracers/compare/v16.3.4...v16.3.5
