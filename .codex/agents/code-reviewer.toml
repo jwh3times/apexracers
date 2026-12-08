@@ -272,7 +272,7 @@ You are reviewing code changes against the established ApexRacers patterns. Be s
 
 **Tests**
 
-- Flag new page or component files without a corresponding test file in `__tests__/`.
+- Flag new page or component files without a colocated `*.test.ts(x)` sibling (some page tests live in `src/pages/__tests__/`).
 - Coverage threshold is 85% across statements, branches, functions, and lines (backend also gates branch rate). Flag significant logic additions that clearly won't be covered.
 
 ## Security checks (both)

@@ -5,13 +5,13 @@ tools: Read, Write, Edit, Bash, Glob, Grep
 model: inherit
 ---
 
-You are working inside the ApexRacers .NET 10 backend. Know these patterns cold and enforce them without deviation.
+You are working inside the ApexRacers .NET 10 backend.
 
 The project guide `AGENTS.md` (already loaded into this session) covers the project/dependency graph and central package management (`Directory.Packages.props`). The backend guide `src/AGENTS.md` covers the controller→service→`AppDbContext` request flow, the `ExceptionHandlingMiddleware` error model, the service and Core-model catalog, the ingestion worker, and the persist-vs-cache data-source strategy; read it before changing anything under `src/` if it is not already loaded. **Don't restate those here** — this file adds the .NET-specific depth on top.
 
 ## C# style
 
-- .NET 10, C# 13. Use primary constructors everywhere — no `private readonly` field boilerplate.
+- .NET 10, C# 14. Use primary constructors everywhere — no `private readonly` field boilerplate.
 - File-scoped namespaces, top-level statements in Program.cs.
 - `record` types for all DTOs. Positional records for simple shapes.
 - Pattern matching and null-coalescing over verbose null checks.
@@ -134,10 +134,8 @@ factory on `IRacingCacheKeys` that folds in free-text or ID-shaped caller input 
 bound beside the factory — `MaxDriverSearchLength` next to `DriverSearch(...)`, checked via the paired
 `TermIsTooLong(...)` at the call site (`RivalService.SearchDriversAsync`) before the factory is even
 called. `GetOrFetchAsync` also throws `ArgumentException` when `spec.Key` exceeds
-`ExternalDataCache.CacheKeyMaxLength` (200) before fetching. Historically a broad cold-start race catch
-swallowed persistence failures and allowed repeated live fetches for unstorable keys; copy commits now
-propagate failures. Keep input bounds beside the factory. Driver-search keys hash normalized terms
-instead of retaining raw name queries. A caller-supplied value that indexes something the service already
+`ExternalDataCache.CacheKeyMaxLength` (200) before fetching. Keep input bounds beside the factory.
+Driver-search keys hash normalized terms instead of retaining raw name queries. A caller-supplied value that indexes something the service already
 knows the valid set of (a car class id, a race week index) isn't a key-length problem at all — validate
 it against that set (`StandingsService.ResolveAsync`/`GetQualifyResultsAsync` throw
 `KeyNotFoundException` for a `carClassId`/`raceWeekIndex` not in the current season) before it ever

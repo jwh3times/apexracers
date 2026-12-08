@@ -5,8 +5,7 @@ tools: Read, Write, Edit, Bash, Glob, Grep
 model: inherit
 ---
 
-You are managing ApexRacers cloud infrastructure. Know the deployment topology and
-runtime-configuration model. Use `private/ops/azure-deployment-runbook.md` when available
+You are managing ApexRacers cloud infrastructure. Use `private/ops/azure-deployment-runbook.md` when available
 for exact resource names, command targets, and maintainer-only deployment details.
 
 ## Resource topology
@@ -126,17 +125,14 @@ scaler removes the replica after 300 seconds without a request. Any request wake
 monitor, an open browser tab polling the API, or scanners. A replica running above its minimum also
 bills at the *active* rate, so a min-0 app kept awake costs more than a min-1 app sitting idle.
 
-What happened on 2026-11-16 is worth knowing before changing this:
-- The app never reached zero, and that was blamed on scanners, so the minimum went to 1.
-- The real cause was an external uptime monitor checking the home page from several regions about
-  every 3 minutes. Scanner traffic was only a burst after the domain moved (certificate-transparency
-  discovery), then quiet.
-- Min 1 measured about $8.70/month. A replica held by its minimum bills at the much lower *idle*
-  rate only while under 0.01 vCPU, and the API was under that for only about half the minutes.
-- With the monitor paused, the minimum went back to 0. The free grant then covers about 200 awake
-  hours a month at 0.25 vCPU / 0.5 GiB.
+Why the minimum is 0:
+- Multi-region uptime polling every few minutes keeps the replica from ever reaching zero; scanner
+  traffic is not the cause.
+- A replica held by a minimum of 1 bills at the lower *idle* rate only while under 0.01 vCPU, which
+  the API is for only about half the minutes, so min 1 costs more (about $8.70/month).
+- At 0.25 vCPU / 0.5 GiB the free grant covers about 200 awake hours a month.
 
-Rules that follow from it:
+Rules:
 - If uptime monitoring comes back, use one region at a 30-minute or longer interval, with a timeout
   of 30 seconds or more. A cold start takes about 23 seconds from scheduling to `Application
   started`.
