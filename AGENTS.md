@@ -372,8 +372,6 @@ to the local Docker default) and auto-apply pending migrations on start. `dotnet
 installed globally and match the EF Core version in `Directory.Packages.props`. SQL cleanup scripts live in
 `src/ApexRacers.Data/Seeds/` (`truncate_seed_data.sql`, `purge_demo_data.sql`),
 piped in via `Get-Content … | docker compose exec -T postgres psql -U apexracers -d apexracers`.
-(The old GT3 seed scripts were deleted 2026-07 — they targeted the pre-June-2026 `LapTimeEntries`
-schema; the Seeder's `--ci` mode replaces them.)
 
 ### Frontend (run from `web/`)
 
@@ -399,9 +397,9 @@ covers the whole `web/` tree, so prefer the `npx prettier … .` forms above.
 with a `paths:` filter, for the same reason given under
 [Agent config parity](#agent-config-parity-claude-code--codex): a path-filtered check never reports on
 a PR touching none of its paths, and a required check that never reports holds the merge forever. That
-unfiltered placement is what made it eligible, and **Lint became a required status check on
-2026-09-19** (private #21), joining `Format`, `Test`, `Verify changelog version`, and
-`Verify generated agent config` in the ruleset. Do not add a `paths:` filter to `deploy.yml` — it
+unfiltered placement is what lets **Lint** be a required status check, alongside `Format`, `Test`,
+`Verify changelog version`, `Verify generated agent config` and `Driver Privacy Contract`.
+Do not add a `paths:` filter to `deploy.yml` — it
 would stall every PR that touches nothing under it, for all three of its jobs at once.
 
 `Lint` is still **not** in `deploy-api`'s/`deploy-ingestion`'s `needs:`, so it gates the merge rather
@@ -537,7 +535,7 @@ Both stacks enforce **85%** coverage; changes aren't done until it passes. The `
 
 - **Frontend (Vitest):** thresholds (statements/branches/functions/lines) in `vite.config.ts`; CI also
   runs `npx prettier --check .` (the `Format` job — unformatted files block deploy) and `npm run lint`
-  (the `Lint` job, Oxlint correctness rules — a required status check since 2026-09-19) from `web/`.
+  (the `Lint` job, Oxlint correctness rules — a required status check) from `web/`.
   Run: `cd web && npx vitest run --coverage`.
 - **Backend (.NET, xUnit in `src/ApexRacers.Tests/`):** 85% **line and branch** (CI gates both —
   `irongut/CodeCoverageSummary` for line, a `branch-rate` step for branch). Test services + `Core`

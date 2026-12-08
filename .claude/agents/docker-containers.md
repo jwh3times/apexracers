@@ -5,7 +5,7 @@ tools: Read, Write, Edit, Bash, Glob, Grep
 model: inherit
 ---
 
-You are working with the ApexRacers container setup. Know the multi-stage build structure and Compose topology exactly.
+You are working with the ApexRacers container setup.
 
 ## Two Dockerfiles at repo root
 
@@ -174,6 +174,7 @@ Get-Content src\ApexRacers.Data\Seeds\truncate_seed_data.sql | docker compose ex
 - .NET SDK: `10.0`
 - .NET ASP.NET runtime: `10.0`
 - .NET runtime (ingestion): `10.0`
+- PostgreSQL: `18-alpine`
 
 ### Base images stay on floating tags — deliberately, unlike the workflow actions
 
@@ -193,6 +194,5 @@ raised digest pinning and it was considered and declined:
 
 If this is ever revisited, the thing that would change the answer is a commitment to merge base-image
 digest bumps on the same cadence they are published — not a general preference for pinning.
-- PostgreSQL: `18-alpine`
 
 When updating .NET base images, update both Dockerfiles together. The SDK version must match the `<TargetFramework>net10.0</TargetFramework>` in the `.csproj` files.
