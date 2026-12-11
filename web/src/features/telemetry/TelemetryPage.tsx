@@ -5,6 +5,7 @@ import { api, type TelemetryUploadResult } from '../../services/api';
 import type { UploadedBest } from '../../services/api';
 import { formatLapTime } from '../../utils/lapTime';
 import { MAX_UPLOAD_MEGABYTES, tooLargeMessage } from './uploadLimits';
+import LoadingIndicator from '../../components/LoadingIndicator';
 
 type FileStatus = {
   file: File;
@@ -45,9 +46,10 @@ function FileRow({ item }: { item: FileStatus }) {
             <span className="font-label-caps text-label-caps text-on-surface-variant">Pending</span>
           )}
           {item.status === 'uploading' && (
-            <span className="font-label-caps text-label-caps text-primary-fixed-dim animate-pulse">
-              Uploading…
-            </span>
+            <LoadingIndicator
+              label="Uploading…"
+              className="font-label-caps text-label-caps text-primary-fixed-dim"
+            />
           )}
           {item.status === 'done' && (
             <span
@@ -343,9 +345,10 @@ export default function TelemetryPage() {
 
         <div className="bg-surface border border-line rounded-xl overflow-hidden">
           {lapsLoading && (
-            <p className="px-6 py-8 font-body-sm text-body-sm text-on-surface-variant animate-pulse">
-              Loading&hellip;
-            </p>
+            <LoadingIndicator
+              label="Loading…"
+              className="px-6 py-8 font-body-sm text-body-sm text-on-surface-variant"
+            />
           )}
 
           {!lapsLoading && recentLaps.length === 0 && (

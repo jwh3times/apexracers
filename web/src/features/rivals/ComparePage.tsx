@@ -4,6 +4,7 @@ import { api, type DriverComparison, type ComparisonSide } from '../../services/
 import { useFeatureFlag } from '../../context/FeatureFlagContext';
 import IRatingCompareChart from '../../components/IRatingCompareChart';
 import ResourceView from '../../components/ResourceView';
+import LoadingIndicator from '../../components/LoadingIndicator';
 import { useDriverResource } from '../../hooks/useDriverResource';
 import { SharedDriverCard } from '../../components/DriverDisclosure';
 import { formatLapTime } from '../../utils/lapTime';
@@ -473,11 +474,7 @@ export default function ComparePage() {
             </div>
           )}
 
-          {comparison.status === 'comparing' && (
-            <p className="text-body-fluid text-on-surface-variant animate-pulse">
-              Comparing&hellip;
-            </p>
-          )}
+          {comparison.status === 'comparing' && <LoadingIndicator label="Comparing…" />}
 
           {comparison.status === 'error' && (
             <div className="card-r card-shadow border border-line-2 bg-surface p-6 text-body-fluid text-error">

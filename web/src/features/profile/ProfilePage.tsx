@@ -9,6 +9,7 @@ import {
   type Series,
 } from '../../services/api';
 import ResourceView from '../../components/ResourceView';
+import LoadingIndicator from '../../components/LoadingIndicator';
 import { raceWeekNumber } from '../../utils/raceWeek';
 import { useAuth } from '../../context/AuthContext';
 import { useIracingSurface } from '../../context/FeatureFlagContext';
@@ -200,11 +201,7 @@ function TrophyCase({ resource }: { resource: Resource<Achievements> }) {
   const [showAll, setShowAll] = useState(false);
 
   if (resource.status === 'loading') {
-    return (
-      <p className="text-body-fluid text-on-surface-variant animate-pulse">
-        Loading trophy case&hellip;
-      </p>
-    );
+    return <LoadingIndicator label="Loading trophy case…" />;
   }
   // Hidden when unlinked/errored/empty — the driver-stats section already prompts linking.
   if (resource.status !== 'ok' || resource.data.awards.length === 0) return null;
@@ -430,9 +427,10 @@ export default function ProfilePage() {
         <section>
           <h3 className="font-headline-sm text-headline-sm text-on-surface mb-4">Active Series</h3>
           {seriesLoading && (
-            <p className="font-body-sm text-body-sm text-on-surface-variant animate-pulse">
-              Loading&hellip;
-            </p>
+            <LoadingIndicator
+              label="Loading…"
+              className="font-body-sm text-body-sm text-on-surface-variant"
+            />
           )}
           {!seriesLoading && series.length === 0 && (
             <p className="font-body-sm text-body-sm text-on-surface-variant">No active series.</p>
@@ -469,9 +467,10 @@ export default function ProfilePage() {
           </div>
 
           {lapsLoading && (
-            <p className="px-6 py-8 font-body-sm text-body-sm text-on-surface-variant animate-pulse">
-              Loading&hellip;
-            </p>
+            <LoadingIndicator
+              label="Loading…"
+              className="px-6 py-8 font-body-sm text-body-sm text-on-surface-variant"
+            />
           )}
 
           {!lapsLoading && carBests.length === 0 && (

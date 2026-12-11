@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import type { Resource } from '../hooks/useResource';
+import LoadingIndicator from './LoadingIndicator';
 
 export function NotLinkedCard({ reason }: { reason: string }) {
   return (
@@ -26,7 +27,7 @@ type ResourceViewProps<T> = {
 /** Renders the shared non-data states. Page-specific data stays with the page. */
 export default function ResourceView<T>({ resource, notLinkedReason }: ResourceViewProps<T>) {
   if (resource.status === 'loading') {
-    return <p className="text-body-fluid text-on-surface-variant animate-pulse">Loading&hellip;</p>;
+    return <LoadingIndicator label="Loading…" />;
   }
 
   if (resource.status === 'error') {

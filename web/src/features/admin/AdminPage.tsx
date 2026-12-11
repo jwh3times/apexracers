@@ -7,6 +7,7 @@ import type {
   FeatureFlag,
 } from '../../services/api';
 import ResourceView from '../../components/ResourceView';
+import LoadingIndicator from '../../components/LoadingIndicator';
 import { useResource } from '../../hooks/useResource';
 import { DELETION_GRACE_DAYS, deletionDateLabel } from '../../utils/accountDeletion';
 
@@ -72,9 +73,10 @@ function UsersTab() {
 
   if (loading)
     return (
-      <p className="font-body-sm text-body-sm text-on-surface-variant animate-pulse">
-        Loading users…
-      </p>
+      <LoadingIndicator
+        label="Loading users…"
+        className="font-body-sm text-body-sm text-on-surface-variant"
+      />
     );
 
   return (
@@ -448,9 +450,10 @@ function FlagsTab() {
 
   if (loading)
     return (
-      <p className="font-body-sm text-body-sm text-on-surface-variant animate-pulse">
-        Loading flags…
-      </p>
+      <LoadingIndicator
+        label="Loading flags…"
+        className="font-body-sm text-body-sm text-on-surface-variant"
+      />
     );
 
   return (
