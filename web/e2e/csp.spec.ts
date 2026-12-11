@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { AUTHED_GATED, PUBLIC_GATED } from './helpers/gatedRoutes';
 import { registerNewUser } from './helpers/users';
 
 // Never bypass CSP here: these checks exercise the built SPA served by ASP.NET,
@@ -127,34 +128,56 @@ test('registration and authenticated navigation work without CSP violations', as
   expect(violations).toEqual([]);
 });
 
-test('demo routes render under CSP without relaxing dynamic styles', async ({ page }) => {
-  test.skip(!process.env.E2E_DEMO, 'Needs --ci --demo seed and enabled demo flag');
-  const violations = await watchViolations(page);
-  await registerNewUser(page);
-  for (const path of [
+// One test per group, each with its own user, so no test walks every Demo route
+// inside a single per-test timeout (#654). Every route stays in exactly one group.
+const demoRouteGroups: Record<string, string[]> = {
+  series: [
     '/series',
     '/series/9900/schedule',
     '/series/9900/standings',
     '/series/9900/weeks/1',
     '/series/9900/weeks/1/strategy',
     '/series/9900/weeks/1/cars/9911/percentile',
+  ],
+  'catalog and races': [
     '/races/-990010100',
     '/cars',
     '/cars/9911',
     '/tracks',
     '/tracks/9951',
+    '/races',
+  ],
+  'driver pages': [
     '/analytics',
     '/progression',
     '/recommendations',
-    '/races',
     '/leaderboards',
     '/compare',
     '/live',
-  ]) {
-    await page.goto(path);
-    await expect(page.locator('main')).toBeVisible();
-    await settle(page);
-    expect(violations, path).toEqual([]);
+  ],
+};
+
+// Static, so it runs without the Demo seed: a route dropped from, or repeated across, the
+// groups would otherwise leave every group test green.
+test('demo route groups cover every gated route exactly once', () => {
+  const grouped = Object.values(demoRouteGroups).flat();
+  expect([...grouped].sort()).toEqual([...PUBLIC_GATED, ...AUTHED_GATED].sort());
+});
+
+test.describe('demo routes render under CSP without relaxing dynamic styles', () => {
+  test.skip(!process.env.E2E_DEMO, 'Needs --ci --demo seed and enabled demo flag');
+
+  for (const [group, paths] of Object.entries(demoRouteGroups)) {
+    test(group, async ({ page }) => {
+      const violations = await watchViolations(page);
+      await registerNewUser(page);
+      for (const path of paths) {
+        await page.goto(path);
+        await expect(page.locator('main')).toBeVisible();
+        await settle(page);
+        expect(violations, path).toEqual([]);
+      }
+    });
   }
 });
 
