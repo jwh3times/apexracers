@@ -157,7 +157,7 @@ src/
     auth/ series/ racing/ driver/ rivals/ catalog/ telemetry/ profile/ admin/
   pages/              ← public/static pages only (Home, Terms, Privacy, ComingSoon)
   pages/__tests__/    ← Vitest tests for the static pages
-  components/         ← shared UI (Sidebar, TopNav, Footer, ResourceView, DriverDisclosure, …)
+  components/         ← shared UI (Sidebar, TopNav, Footer, ResourceView, LoadingIndicator, DriverDisclosure, …)
                           + colocated *.test.tsx siblings
   context/            ← AuthContext + AuthProvider, ThemeContext, FeatureFlagContext, PaceSourceContext
                           + provider components and colocated
@@ -281,3 +281,7 @@ imports in `src/main.tsx`. Font license provenance and upgrade instructions live
 Use `card-shadow` for shared card elevation and `scan-texture` for the optional diagonal header/hero
 texture. Their theme-aware values live in `index.css`; do not copy the underlying CSS literals into
 components.
+
+**Busy states:** render a loading label with `LoadingIndicator`, which keeps the label static at full
+contrast and pulses only a decorative dot. Never put `animate-pulse` on text: its half-opacity
+keyframe fails WCAG AA contrast (#671).
