@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { AUTHED_GATED, PUBLIC_GATED } from './helpers/gatedRoutes';
 import { registerNewUser } from './helpers/users';
 
 // Never bypass CSP here: these checks exercise the built SPA served by ASP.NET,
@@ -155,6 +156,13 @@ const demoRouteGroups: Record<string, string[]> = {
     '/live',
   ],
 };
+
+// Static, so it runs without the Demo seed: a route dropped from, or repeated across, the
+// groups would otherwise leave every group test green.
+test('demo route groups cover every gated route exactly once', () => {
+  const grouped = Object.values(demoRouteGroups).flat();
+  expect([...grouped].sort()).toEqual([...PUBLIC_GATED, ...AUTHED_GATED].sort());
+});
 
 test.describe('demo routes render under CSP without relaxing dynamic styles', () => {
   test.skip(!process.env.E2E_DEMO, 'Needs --ci --demo seed and enabled demo flag');
