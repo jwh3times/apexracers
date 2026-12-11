@@ -15,6 +15,18 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.13] - 2026-12-11
+
+### Changed
+
+- Agent and contributor docs: `web/e2e/` Playwright tests can now be proven by `test-prover`, and run
+  locally, against an isolated stack instead of the `docker compose` one. The stack is a throwaway
+  PostgreSQL container seeded with `--ci --demo`, the built SPA, and the Release API that
+  Playwright starts itself, following `e2e.yml`. `docs/agents/test-proof.md` no longer calls these
+  tests unprovable, and the `react-frontend` agent gains the recipe beside its `docker compose` one.
+  The specs that run SQL through `e2e/helpers/db.ts`, and `web/privacy-e2e/`, still need more
+  than this stack. No product behavior changes.
+
 ## [16.4.12] - 2026-12-11
 
 ### Fixed
@@ -3046,7 +3058,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.12...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.13...HEAD
+[16.4.13]: https://github.com/jwh3times/apexracers/compare/v16.4.12...v16.4.13
 [16.4.12]: https://github.com/jwh3times/apexracers/compare/v16.4.11...v16.4.12
 [16.4.11]: https://github.com/jwh3times/apexracers/compare/v16.4.10...v16.4.11
 [16.4.10]: https://github.com/jwh3times/apexracers/compare/v16.4.9...v16.4.10
