@@ -133,6 +133,7 @@ e2e/
     a11y.ts           ← auditA11y() / formatViolations() / gotoAndSettle() — shared axe-core helper
     admin.ts          ← promoteToAdmin() — swaps a test user to the Admin role
     db.ts             ← runSql() — psql / docker-compose SQL runner
+    gatedRoutes.ts    ← PUBLIC_GATED / AUTHED_GATED — every iRacing-gated route, from the CI catalog ids
     mail.ts           ← waitForEmail(), waitForEmailedLink(), waitForEmailedToken() — Development mail drop reader
     users.ts          ← registerNewUser(), confirmEmail(), login(), logout() test-user helpers
   a11y.spec.ts        ← WCAG 2.1 A/AA audits: 8 public + 7 authed pages, account deletion (axe-core)
@@ -140,7 +141,7 @@ e2e/
   account-reauth.spec.ts ← current-password re-authentication for iRacing identity and email changes
   admin.spec.ts       ← provisions an Admin and axe-audits /admin, its deletion form and Pending Deletions
   auth.spec.ts        ← logout, registration/confirm-email, and password-reset auth flows
-  csp.spec.ts         ← built-SPA resource policy and Development Scalar checks
+  csp.spec.ts         ← built-SPA resource policy, Demo route groups (E2E_DEMO=1) and Development Scalar checks
   demo-provenance.spec.ts ← credential-free Demo evidence and server-selected namespace (E2E_DEMO=1)
   gating.spec.ts      ← feature-flag gating (demo content vs ComingSoon)
   smoke.spec.ts       ← register → dashboard smoke test
