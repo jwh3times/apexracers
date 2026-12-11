@@ -15,6 +15,16 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.7] - 2026-12-11
+
+### Security
+
+- Pin the JWT stack's transitive `Microsoft.Bcl.Cryptography` dependency to 10.0.16 to address
+  the .NET denial-of-service advisory GHSA-jhxf-6qff-p2jg.
+- Update the ASP.NET Core, Entity Framework Core and `Microsoft.Extensions` packages to 10.0.16
+  to address the ASP.NET Core denial-of-service advisory GHSA-fq9x-gv3c-8fxr and the Identity
+  advisory GHSA-47j5-f64q-w7xc; `Scalar.AspNetCore` moves to 3.4.4 with them.
+
 ## [16.4.6] - 2026-12-08
 
 ### Changed
@@ -2998,7 +3008,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.6...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.7...HEAD
+[16.4.7]: https://github.com/jwh3times/apexracers/compare/v16.4.6...v16.4.7
 [16.4.6]: https://github.com/jwh3times/apexracers/compare/v16.4.5...v16.4.6
 [16.4.5]: https://github.com/jwh3times/apexracers/compare/v16.4.4...v16.4.5
 [16.4.4]: https://github.com/jwh3times/apexracers/compare/v16.4.3...v16.4.4
