@@ -15,6 +15,20 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.12] - 2026-12-11
+
+### Fixed
+
+- Playwright E2E: the CSP check of the Demo routes no longer times out on a slow CI runner. One test
+  walked all 18 Demo routes inside Playwright's 30-second per-test limit and took 21–28 seconds when
+  green, so a slower runner failed it on every try with no CSP violation (#654). The same 18 routes
+  now run as three tests of six (series pages, catalog and races, driver pages), each with its own
+  user and the full time budget. Every route is still checked for zero CSP violations, and no
+  timeout or retry was raised.
+- Playwright E2E: a route dropped from, repeated in or added to those CSP route groups now fails a
+  static test that checks them against the list of iRacing-gated routes. That list moved into the
+  shared `e2e/helpers/gatedRoutes.ts`, which the accessibility audit of gated pages also uses.
+
 ## [16.4.11] - 2026-12-11
 
 ### Changed
@@ -3032,7 +3046,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.11...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.12...HEAD
+[16.4.12]: https://github.com/jwh3times/apexracers/compare/v16.4.11...v16.4.12
 [16.4.11]: https://github.com/jwh3times/apexracers/compare/v16.4.10...v16.4.11
 [16.4.10]: https://github.com/jwh3times/apexracers/compare/v16.4.9...v16.4.10
 [16.4.9]: https://github.com/jwh3times/apexracers/compare/v16.4.8...v16.4.9
