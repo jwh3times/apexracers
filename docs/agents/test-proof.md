@@ -35,6 +35,21 @@ pass.
     `python3 -m unittest <file> -k <name>`.
   - The count is unittest's `Ran N tests` line, which `mutate.mjs` reads already.
   - The scratch worktree needs nothing.
-- `web/e2e/` (Playwright, `*.spec.ts`) and `web/privacy-e2e/` (`playwright.privacy.config.ts`):
-  not provable here. They need the full stack at `http://localhost:8080` (`docker compose up`),
-  and the privacy suite also a Release build and its synthetic hosts.
+- `web/`: Playwright, `e2e/*.spec.ts` (`playwright.config.ts`), against an isolated stack rather
+  than `docker compose`.
+  - One file: `npx playwright test <file> --workers=1`; one test by name: the same with
+    `-g "<name>"`. Set the environment the isolated-stack recipe lists (`VAR=value` before the
+    command, or a script the command runs). The recipe is the `react-frontend` agent's "Running
+    E2E against an isolated stack" (`.claude/agents/react-frontend.md`).
+  - The count is Playwright's summary, which `mutate.mjs` reads already. A Demo spec run without
+    `E2E_DEMO=1` skips itself and reads as a zero match.
+  - The scratch worktree links `web/node_modules`; never run `npm ci` in it, which would wipe the
+    checkout's linked folder. It also needs the recipe's seeded throwaway Postgres, and the SPA
+    built and copied into the worktree's own `src/ApexRacers.Api/wwwroot/`, redone in the command
+    for a mutation under `web/src/`. With nothing on `:8080`, Playwright's `webServer` starts the
+    worktree's Release API.
+  - Not provable this way: the specs that call `e2e/helpers/db.ts` (`admin.spec.ts`,
+    `gating.spec.ts`) need `E2E_DATABASE_URL` and a local `psql`; without them they fall back to
+    `docker compose exec` and the compose database.
+- `web/privacy-e2e/` (`playwright.privacy.config.ts`): not provable here. It needs a Release build
+  and its synthetic hosts.
