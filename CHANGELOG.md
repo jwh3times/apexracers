@@ -15,6 +15,17 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.14] - 2026-12-11
+
+### Fixed
+
+- Loading messages ("Loading…", "Loading analytics…", "Comparing…", "Uploading…" and the rest) now
+  stay readable while they show. They used to pulse their own text, which faded it to about 2.1–2.6:1
+  contrast against the page in both themes, below the WCAG AA minimum of 4.5:1, for part of every
+  cycle (#671). The text now holds still at full contrast, and a small cyan dot beside it pulses
+  instead. The dot stops moving for anyone whose system asks for reduced motion, and screen readers
+  hear each message as a status.
+
 ## [16.4.13] - 2026-12-11
 
 ### Changed
@@ -3058,7 +3069,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.13...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.14...HEAD
+[16.4.14]: https://github.com/jwh3times/apexracers/compare/v16.4.13...v16.4.14
 [16.4.13]: https://github.com/jwh3times/apexracers/compare/v16.4.12...v16.4.13
 [16.4.12]: https://github.com/jwh3times/apexracers/compare/v16.4.11...v16.4.12
 [16.4.11]: https://github.com/jwh3times/apexracers/compare/v16.4.10...v16.4.11
