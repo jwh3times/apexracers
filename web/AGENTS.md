@@ -43,6 +43,12 @@ Footer); `web/src/App.tsx` is the route list.
   `deriveAlerts`), `DemoBanner` (shows while `iracing-demo` on), `Footer`, and the SVG charts
   `Sparkline` / `LapTraceChart` / `IRatingCompareChart` (each returns `null` below its minimum data
   points — guard the wrapper) and the `PercentileBadge` ring (always renders its `topSharePercent`).
+  `ResourceView` renders a read-only page resource's shared non-data states (loading, error,
+  not-linked) and nothing once data arrives, so the page keeps its own data layout; its exported
+  `NotLinkedCard` is the no-Claimed-Identity card (a caller-supplied reason plus a link to
+  Settings), which `DashboardPage` also renders directly. `CalculationSource` is the controlled
+  picker for `PaceSourceContext`'s Lap Evidence Selection: Race Laps only, or Race Laps blended with
+  Uploaded Laps, either all of them or only the Sim Session Types the User picks.
   `LoadingIndicator` renders every busy state (`ResourceView`'s included): a static, full-contrast
   label in an `<output>` beside a decorative pulsing dot. Never put `animate-pulse` on text; a guard
   test in `LoadingIndicator.test.tsx` allows it only on the listed text-free elements (#671).
