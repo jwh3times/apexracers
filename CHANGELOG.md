@@ -15,6 +15,16 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.15] - 2026-12-11
+
+### Changed
+
+- Agent and contributor docs: the shared-components list in `web/AGENTS.md` now names every shared
+  component the pages use (#674). It adds `ResourceView` (the loading, error and not-linked states
+  of a page's data), its exported `NotLinkedCard` (the no-Claimed-Identity card), and
+  `CalculationSource` (the picker for the Lap Evidence Selection: Race Laps only, or Race Laps
+  blended with all Uploaded Laps or only chosen Sim Session Types). No product behavior changes.
+
 ## [16.4.14] - 2026-12-11
 
 ### Fixed
@@ -3069,7 +3079,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.14...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.15...HEAD
+[16.4.15]: https://github.com/jwh3times/apexracers/compare/v16.4.14...v16.4.15
 [16.4.14]: https://github.com/jwh3times/apexracers/compare/v16.4.13...v16.4.14
 [16.4.13]: https://github.com/jwh3times/apexracers/compare/v16.4.12...v16.4.13
 [16.4.12]: https://github.com/jwh3times/apexracers/compare/v16.4.11...v16.4.12
