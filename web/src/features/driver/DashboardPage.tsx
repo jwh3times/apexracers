@@ -11,6 +11,7 @@ import { formatLapTime } from '../../utils/lapTime';
 import { topShareLabel } from '../../utils/percentile';
 import { raceWeekLabel, raceWeekNumber } from '../../utils/raceWeek';
 import { usePaceSource } from '../../context/PaceSourceContext';
+import LoadingIndicator from '../../components/LoadingIndicator';
 
 function trackLabel(lap: UploadedBest): string {
   return lap.configName ? `${lap.trackName} — ${lap.configName}` : lap.trackName;
@@ -248,9 +249,10 @@ export default function DashboardPage() {
               </div>
 
               {seriesLoading && (
-                <p className="px-5 py-4 text-body-fluid text-on-surface-variant animate-pulse">
-                  Loading&hellip;
-                </p>
+                <LoadingIndicator
+                  label="Loading…"
+                  className="px-5 py-4 text-body-fluid text-on-surface-variant"
+                />
               )}
               {!seriesLoading && series.length === 0 && (
                 <p className="px-5 py-4 text-body-fluid text-on-surface-variant">
@@ -297,9 +299,10 @@ export default function DashboardPage() {
             </div>
 
             {lapsLoading && (
-              <p className="px-5 py-4 text-body-fluid text-on-surface-variant animate-pulse">
-                Loading&hellip;
-              </p>
+              <LoadingIndicator
+                label="Loading…"
+                className="px-5 py-4 text-body-fluid text-on-surface-variant"
+              />
             )}
 
             {!lapsLoading && recentLaps.length === 0 && (
@@ -389,9 +392,10 @@ export default function DashboardPage() {
               </div>
 
               {seriesLoading && (
-                <p className="px-5 py-4 text-body-fluid text-on-surface-variant animate-pulse">
-                  Loading&hellip;
-                </p>
+                <LoadingIndicator
+                  label="Loading…"
+                  className="px-5 py-4 text-body-fluid text-on-surface-variant"
+                />
               )}
 
               {!seriesLoading && (

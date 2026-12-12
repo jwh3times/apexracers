@@ -8,6 +8,7 @@ import { raceWeekLabel } from '../../utils/raceWeek';
 import { topShareLabel } from '../../utils/percentile';
 import Sparkline from '../../components/Sparkline';
 import ResourceView from '../../components/ResourceView';
+import LoadingIndicator from '../../components/LoadingIndicator';
 import { useResource } from '../../hooks/useResource';
 import { useDriverResource } from '../../hooks/useDriverResource';
 import CalculationSource from '../../components/CalculationSource';
@@ -388,11 +389,7 @@ export default function AnalyticsPage() {
       )}
 
       {/* Loading */}
-      {isLoading && (
-        <p className="text-body-fluid text-on-surface-variant animate-pulse">
-          Loading analytics&hellip;
-        </p>
-      )}
+      {isLoading && <LoadingIndicator label="Loading analytics…" />}
 
       {resourceEnabled && !isLoading && (
         <ResourceView

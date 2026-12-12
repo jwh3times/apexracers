@@ -9,6 +9,7 @@ import { percentileLabel } from '../../utils/percentile';
 import { lapEvidenceDescription, lapEvidenceLabel } from '../../utils/lapEvidence';
 import { useDriverResource } from '../../hooks/useDriverResource';
 import { raceWeekNumber } from '../../utils/raceWeek';
+import LoadingIndicator from '../../components/LoadingIndicator';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
@@ -131,9 +132,10 @@ export default function PercentileCarPage() {
 
       {/* Loading */}
       {loading && (
-        <p className="text-body-fluid text-on-surface-variant animate-pulse mb-4">
-          Loading&hellip;
-        </p>
+        <LoadingIndicator
+          label="Loading…"
+          className="text-body-fluid text-on-surface-variant mb-4"
+        />
       )}
 
       {/* Pace source selector */}

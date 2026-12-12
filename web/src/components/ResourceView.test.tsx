@@ -6,7 +6,7 @@ import ResourceView from './ResourceView';
 describe('ResourceView', () => {
   it('owns the loading and error presentations', () => {
     const { rerender } = render(<ResourceView resource={{ status: 'loading' }} />);
-    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
 
     rerender(<ResourceView resource={{ status: 'error', message: 'No connection' }} />);
     expect(screen.getByText('No connection')).toBeInTheDocument();

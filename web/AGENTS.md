@@ -43,6 +43,9 @@ Footer); `web/src/App.tsx` is the route list.
   `deriveAlerts`), `DemoBanner` (shows while `iracing-demo` on), `Footer`, and the SVG charts
   `Sparkline` / `LapTraceChart` / `IRatingCompareChart` (each returns `null` below its minimum data
   points — guard the wrapper) and the `PercentileBadge` ring (always renders its `topSharePercent`).
+  `LoadingIndicator` renders every busy state (`ResourceView`'s included): a static, full-contrast
+  label in an `<output>` beside a decorative pulsing dot. Never put `animate-pulse` on text; a guard
+  test in `LoadingIndicator.test.tsx` allows it only on the listed text-free elements (#671).
   `DriverDisclosure` supplies bounded protected personal/shared cards and own-User withdrawal;
   positive protected output remains limited to the controlled synthetic topology.
 - **Contexts** (`web/src/context/`): `AuthContext` (signed-in user, login/logout, `alertsEnabled` — a
