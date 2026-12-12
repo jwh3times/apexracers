@@ -48,6 +48,10 @@ pass.
     built and copied into the worktree's own `src/ApexRacers.Api/wwwroot/`, redone in the command
     for a mutation under `web/src/`. With nothing on `:8080`, Playwright's `webServer` starts the
     worktree's Release API.
+  - `ports: 8080`, where `webServer` starts the API. `mutate.mjs` refuses a run while something
+    listens there, such as the compose API, and names the port: the config reuses a server only
+    outside CI, and every run sets `CI=true`, so a busy port would otherwise fail as a bare
+    `error`. The recipe's throwaway Postgres is not listed: it must be up for the run.
   - Not provable this way: the specs that call `e2e/helpers/db.ts` (`admin.spec.ts`,
     `gating.spec.ts`) need `E2E_DATABASE_URL` and a local `psql`; without them they fall back to
     `docker compose exec` and the compose database.
