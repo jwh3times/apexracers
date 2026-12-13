@@ -4,8 +4,9 @@ using Microsoft.Extensions.Logging;
 namespace ApexRacers.Api.Services.Email;
 
 /// <summary>
-/// Fallback used when ACS is unconfigured. Logs a fixed "message withheld" warning only — never the
-/// recipient, subject, link or token.
+/// Fallback <see cref="EmailDelivery.Select"/> picks when neither the Development file drop nor ACS
+/// is configured. Logs a fixed "message withheld" warning only — never the recipient, subject,
+/// link or token.
 /// </summary>
 [ExcludeFromCodeCoverage]
 public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
