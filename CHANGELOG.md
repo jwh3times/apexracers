@@ -15,6 +15,14 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.23] - 2026-12-13
+
+### Changed
+
+- Code comments: the logging email fallback's comments now say it logs a fixed "message withheld"
+  warning and sends nothing, never the recipient, subject, link or token, instead of claiming it
+  logs metadata. No product behavior changes.
+
 ## [16.4.22] - 2026-12-13
 
 ### Security
@@ -3142,7 +3150,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.22...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.23...HEAD
+[16.4.23]: https://github.com/jwh3times/apexracers/compare/v16.4.22...v16.4.23
 [16.4.22]: https://github.com/jwh3times/apexracers/compare/v16.4.21...v16.4.22
 [16.4.21]: https://github.com/jwh3times/apexracers/compare/v16.4.20...v16.4.21
 [16.4.20]: https://github.com/jwh3times/apexracers/compare/v16.4.19...v16.4.20
