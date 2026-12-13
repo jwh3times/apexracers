@@ -441,9 +441,13 @@ Retained parser/service validation cases:
   agent for why both the environment declaration and its branch allowlist are required together.
 - `version.yml` holds the other privileged credential: the release GitHub App, whose private key is
   the `RELEASE_APP_PRIVATE_KEY` secret and whose client ID is the `RELEASE_APP_CLIENT_ID` variable.
-  It mints a `contents: write` token for the App, which the `main` ruleset lists as its one bypass
-  actor, so a push with that token skips every required check. By design (ADR 0008 and the
-  workflow's header) its one push is the `chore(release)` stamp commit with its tags.
+  The key is an environment secret of `release`, which the `release` job declares, not a repository
+  secret, which a workflow on any branch could read; `release`'s deployment-branch policy admits only
+  `main`. Like `production` above, that policy lives in repository settings: the same two calls
+  against `environments/release` confirm it, and a repository-level `RELEASE_APP_PRIVATE_KEY` is a
+  finding. The job mints a `contents: write` token for the App, which the `main` ruleset lists as
+  its one bypass actor, so a push with that token skips every required check. By design (ADR 0008
+  and the workflow's header) its one push is the `chore(release)` stamp commit with its tags.
 - Test: grep `.github/workflows/*.yml` for `RELEASE_APP_PRIVATE_KEY`. A hit in any workflow other
   than `version.yml` is a finding, and so is any push from `version.yml` beyond the stamp commit and
   its tags: its `checkout` step keeps the App token as the git credential, so a later `git push`
