@@ -12,7 +12,7 @@ For each finding, report: **Affected surface**, **Attack scenario**, **Impact**,
 
 **JWT configuration**
 
-- Algorithm: HS256. `JWT_SIGNING_KEY` (plus `JWT_ISSUER`/`JWT_AUDIENCE`, defaulting to `ApexRacers.Api`/`ApexRacers.Web`) is bound once as `JwtSettings` and shared by both the issuing side (`AuthService`) and the validating side (`Program.cs`'s `TokenValidationParameters`) — a single source of truth by construction, not just convention, so there's no "one side updated, one side didn't" drift to probe for in this codebase. Both sides are now *built* by `JwtSettings` too (`IssuingCredentials()` / `ValidationParameters()`), and HS256 is pinned via `ValidAlgorithms` on the validating side, so a mismatched-algorithm token is rejected rather than merely unreachable without the key.
+- Algorithm: HS256. `JWT_SIGNING_KEY` (plus `JWT_ISSUER`/`JWT_AUDIENCE`, defaulting to `ApexRacers.Api`/`ApexRacers.Web`) is bound once as `JwtSettings` and shared by both the issuing side (`AuthService`) and the validating side (`Program.cs`'s `TokenValidationParameters`) — a single source of truth by construction, not just convention, so there's no "one side updated, one side didn't" drift to probe for in this codebase. Both sides are *built* by `JwtSettings` too (`IssuingCredentials()` / `ValidationParameters()`), and HS256 is pinned via `ValidAlgorithms` on the validating side, so a mismatched-algorithm token is rejected rather than merely unreachable without the key.
 - `JWT_SIGNING_KEY` must be at least 32 UTF-8 bytes or the API refuses to start (`JwtSettings.MinimumSigningKeyBytes`). Probe the invariant, not the key: a build that boots on a short key has lost the check.
 - `ClockSkew = TimeSpan.Zero`, `MapInboundClaims = false`, **15-minute access token expiry**.
 - Test: can a token with `alg: none` or a mismatched algorithm be accepted? (Expect no — `ValidAlgorithms` pins HS256; `JwtSettingsTests` covers the HS512 case and proves the pin is what rejects it.)
@@ -42,14 +42,14 @@ For each finding, report: **Affected surface**, **Attack scenario**, **Impact**,
   notification email (resend confirmation, or a security notice) but must not measurably differ in
   response latency or shape from the account-creation path in a way a network observer could use.
 
-**Sign-in & password-reset enumeration (GHSA-28pc-cx5w-g6jp) and sign-in throttling (issue #300, now fixed)**
+**Sign-in & password-reset enumeration (GHSA-28pc-cx5w-g6jp) and sign-in throttling (issue #300)**
 
 - `POST /api/auth/login` — every refusal (unknown address, unconfirmed account, throttled address,
   wrong password) returns the identical generic `401` body `{ detail: "Invalid email or password." }`.
   There is no `423` or any other status that fires only for an account that exists — that used to be
   the oracle: five wrong passwords against a registered address returned `423` while an unregistered
   one returned `401` forever.
-- Brute-force protection is now counted per (account, source address) — `SignInThrottleStore`, keyed
+- Brute-force protection is counted per (account, source address) — `SignInThrottleStore`, keyed
   on `HttpContext.Connection.RemoteIpAddress` — rather than per account (Identity's own lockout is
   off). Note the source address is only as trustworthy as forwarded-header processing makes it; see
   "Forwarded-header trust" below for how to test spoofing that value.
@@ -169,7 +169,7 @@ mechanism and grants no access by itself — verify that claim along with the ex
   last Admin; on success it revokes every refresh token and forgets every known device. A User
   holding a Driver grant can ask too (#634): while the request is open, `DriverAuthorityStore`
   refuses that User's Driver access (resolve, admission, copy commit, grant). Test that no Driver
-  output reaches them between the request and a cancel.
+  output reaches them between the request and a cancel, and that a cancel restores it as it was.
 - `POST /api/auth/login` — a correct password for an account in Pending Deletion returns `409`
   `{ code: "ACCOUNT_PENDING_DELETION", message, deletionDueAt }` with `no-store` and no session.
 - `POST /api/auth/cancel-deletion` — no `[Authorize]`; takes the same `{ email, password }` as
@@ -186,8 +186,7 @@ mechanism and grants no access by itself — verify that claim along with the ex
 - Test that no session survives the request: after it, refresh with a token held by another client
   (must be `401`), and call `PUT /api/auth/profile`, `/role` or `/theme` with a still-valid access
   token (must not return a fresh JWT). Confirm the `409` body and headers carry no token or cookie.
-- Test the refusals: a request from the only Admin, and one from a User with a Driver grant, must
-  both be refused without creating a request.
+- Test the refusal: a request from the only Admin must be refused without creating a request.
 
 **JWT claims decoded client-side**
 
@@ -327,7 +326,7 @@ hash normalized terms so stored key text does not retain raw name queries.
 
 ## iRacing OAuth callback (incomplete)
 
-`POST /api/auth/callback?code=&state=` — currently throws `NotImplementedException`.
+`POST /api/auth/callback?code=&state=` — `[Authorize]`; a missing `code` or `state` returns `400`, and otherwise `AuthService.HandleCallbackAsync` throws `NotImplementedException`, which the controller turns into `501` "iRacing OAuth linking is not yet available."
 
 When this is implemented, the following must be present:
 
@@ -486,5 +485,5 @@ Retained parser/service validation cases:
 
 **Error messages**
 
-- Unhandled exceptions flow through `ExceptionHandlingMiddleware` → RFC-7807 `application/problem+json`; mapped 4xx (e.g. `ArgumentException` / `InvalidOperationException` → 400, `KeyNotFoundException` → 404) include the exception message, while 500 hides it. A few controllers also return `BadRequest(ex.Message)` directly.
-- Check: do any of those surfaced 4xx messages leak internal details (stack traces, connection strings, internal IDs) that should not reach the client?'''
+- Unhandled exceptions flow through `ExceptionHandlingMiddleware` → RFC-7807 `application/problem+json`; every mapped status except the catch-all 500 includes the exception message as `detail` — the 4xx (e.g. `ArgumentException` / `InvalidOperationException` → 400, `KeyNotFoundException` → 404) and the 503s — and the 409 not-linked and pending-deletion bodies carry it as `message`; only 500 hides it. Controllers' `BadRequest(...)` calls pass fixed strings, but `AdminController.DeleteFlagAsync` returns `NotFound(ex.Message)` itself.
+- Check: do any of those surfaced messages (4xx, 503, the 409 bodies, the flag-delete `404`) leak internal details (stack traces, connection strings, internal IDs) that should not reach the client?'''
