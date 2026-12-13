@@ -15,6 +15,15 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.17] - 2026-12-12
+
+### Changed
+
+- Agent docs: the `web/e2e/` Playwright entry in `docs/agents/test-proof.md` names port 8080, where
+  Playwright starts the API, so `test-prover` refuses a proving run while something already listens
+  there, such as the compose API, and names the port instead of failing without a reason. No
+  product behavior changes.
+
 ## [16.4.16] - 2026-12-11
 
 ### Changed
@@ -3085,7 +3094,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.16...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.17...HEAD
+[16.4.17]: https://github.com/jwh3times/apexracers/compare/v16.4.16...v16.4.17
 [16.4.16]: https://github.com/jwh3times/apexracers/compare/v16.4.15...v16.4.16
 [16.4.15]: https://github.com/jwh3times/apexracers/compare/v16.4.14...v16.4.15
 [16.4.14]: https://github.com/jwh3times/apexracers/compare/v16.4.13...v16.4.14

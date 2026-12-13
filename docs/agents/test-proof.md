@@ -48,6 +48,7 @@ pass.
     built and copied into the worktree's own `src/ApexRacers.Api/wwwroot/`, redone in the command
     for a mutation under `web/src/`. With nothing on `:8080`, Playwright's `webServer` starts the
     worktree's Release API.
+  - `ports: 8080`.
   - Not provable this way: the specs that call `e2e/helpers/db.ts` (`admin.spec.ts`,
     `gating.spec.ts`) need `E2E_DATABASE_URL` and a local `psql`; without them they fall back to
     `docker compose exec` and the compose database.
