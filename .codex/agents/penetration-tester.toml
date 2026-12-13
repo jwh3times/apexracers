@@ -326,7 +326,7 @@ hash normalized terms so stored key text does not retain raw name queries.
 
 ## iRacing OAuth callback (incomplete)
 
-`POST /api/auth/callback?code=&state=` — currently throws `NotImplementedException`.
+`POST /api/auth/callback?code=&state=` — `[Authorize]`; a missing `code` or `state` returns `400`, and otherwise `AuthService.HandleCallbackAsync` throws `NotImplementedException`, which the controller turns into `501` "iRacing OAuth linking is not yet available."
 
 When this is implemented, the following must be present:
 
