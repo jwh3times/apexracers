@@ -15,6 +15,15 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.25] - 2026-12-13
+
+### Changed
+
+- Code comments: the `IEmailSender` summary now names all three email senders in the order the API
+  picks them: the Development file drop when `DEV_MAIL_DROP_PATH` is set (set outside Development,
+  startup fails), otherwise Azure Communication Services when `ACS_CONNECTION_STRING` is set,
+  otherwise the logging fallback, which sends nothing. No product behavior changes.
+
 ## [16.4.24] - 2026-12-13
 
 ### Changed
@@ -3156,7 +3165,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.24...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.25...HEAD
+[16.4.25]: https://github.com/jwh3times/apexracers/compare/v16.4.24...v16.4.25
 [16.4.24]: https://github.com/jwh3times/apexracers/compare/v16.4.23...v16.4.24
 [16.4.23]: https://github.com/jwh3times/apexracers/compare/v16.4.22...v16.4.23
 [16.4.22]: https://github.com/jwh3times/apexracers/compare/v16.4.21...v16.4.22
