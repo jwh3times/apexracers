@@ -15,6 +15,16 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.22] - 2026-12-13
+
+### Security
+
+- CI: the `Version` workflow's release job declares `environment: release`, and the release GitHub
+  App's private key is an environment secret of `release` instead of a repository secret, which a
+  workflow on any branch could read. The environment's deployment-branch policy admits only `main`.
+  The workflow header and the `code-reviewer` and `penetration-tester` agents say where the key
+  lives. No product behavior changes.
+
 ## [16.4.21] - 2026-12-13
 
 ### Changed
@@ -3132,7 +3142,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.21...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.22...HEAD
+[16.4.22]: https://github.com/jwh3times/apexracers/compare/v16.4.21...v16.4.22
 [16.4.21]: https://github.com/jwh3times/apexracers/compare/v16.4.20...v16.4.21
 [16.4.20]: https://github.com/jwh3times/apexracers/compare/v16.4.19...v16.4.20
 [16.4.19]: https://github.com/jwh3times/apexracers/compare/v16.4.18...v16.4.19
