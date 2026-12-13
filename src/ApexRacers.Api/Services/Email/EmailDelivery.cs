@@ -9,7 +9,7 @@ public enum EmailDeliveryMode
     /// <summary>Deliver through Azure Communication Services.</summary>
     Acs,
 
-    /// <summary>No delivery configured; log metadata only.</summary>
+    /// <summary>No delivery configured; log a fixed "message withheld" warning and send nothing.</summary>
     Log,
 }
 
