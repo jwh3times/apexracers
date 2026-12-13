@@ -15,6 +15,19 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.19] - 2026-12-13
+
+### Changed
+
+- Agent docs: the `penetration-tester` agent no longer expects a User holding a Driver grant to be
+  refused account deletion (#649). Only the last Admin is refused; the agent now has testers check
+  that a grant holder gets no Driver output while the request is open and gets it back on cancel.
+  Its error-message guidance now names every response that carries an exception message (the 4xx
+  and 503 ProblemDetails, the not-linked and pending-deletion 409 bodies, and the flag-delete
+  `404`), and its OAuth callback entry gives the real `400`/`501` responses. The
+  `AccountDeletionService.RequestAsync` summary drops the same stale grant-holder refusal. No
+  product behavior changes.
+
 ## [16.4.18] - 2026-12-12
 
 ### Changed
@@ -3100,7 +3113,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.18...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.19...HEAD
+[16.4.19]: https://github.com/jwh3times/apexracers/compare/v16.4.18...v16.4.19
 [16.4.18]: https://github.com/jwh3times/apexracers/compare/v16.4.17...v16.4.18
 [16.4.17]: https://github.com/jwh3times/apexracers/compare/v16.4.16...v16.4.17
 [16.4.16]: https://github.com/jwh3times/apexracers/compare/v16.4.15...v16.4.16
