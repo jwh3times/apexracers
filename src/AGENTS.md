@@ -111,8 +111,9 @@ interactive reference at `/scalar/v1`. Both endpoints are mapped only inside
 stack is `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore`; package versions remain centrally
 managed in `Directory.Packages.props`.
 
-**Error handling:** `ExceptionHandlingMiddleware` (registered first) converts unhandled exceptions into
-RFC-7807 `application/problem+json`, status from the pure `ExceptionStatusMapper`
+**Error handling:** `ExceptionHandlingMiddleware` (second in the pipeline, inside only
+`RequestLoggingMiddleware`) converts unhandled exceptions into RFC-7807 `application/problem+json`,
+status from the pure `ExceptionStatusMapper`
 (`ArgumentException`/`InvalidOperationException` → 400, `KeyNotFoundException` → 404,
 `UnauthorizedAccessException` → 401, `IRacingNotLinkedException` / `AccountPendingDeletionException` /
 `ClaimedIdentityConflictException` → 409, `IRacingNotConfiguredException` /
