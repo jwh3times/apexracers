@@ -13,7 +13,7 @@ For each finding, report: **Affected surface**, **Attack scenario**, **Impact**,
 
 **JWT configuration**
 
-- Algorithm: HS256. `JWT_SIGNING_KEY` (plus `JWT_ISSUER`/`JWT_AUDIENCE`, defaulting to `ApexRacers.Api`/`ApexRacers.Web`) is bound once as `JwtSettings` and shared by both the issuing side (`AuthService`) and the validating side (`Program.cs`'s `TokenValidationParameters`) — a single source of truth by construction, not just convention, so there's no "one side updated, one side didn't" drift to probe for in this codebase. Both sides are now *built* by `JwtSettings` too (`IssuingCredentials()` / `ValidationParameters()`), and HS256 is pinned via `ValidAlgorithms` on the validating side, so a mismatched-algorithm token is rejected rather than merely unreachable without the key.
+- Algorithm: HS256. `JWT_SIGNING_KEY` (plus `JWT_ISSUER`/`JWT_AUDIENCE`, defaulting to `ApexRacers.Api`/`ApexRacers.Web`) is bound once as `JwtSettings` and shared by both the issuing side (`AuthService`) and the validating side (`Program.cs`'s `TokenValidationParameters`) — a single source of truth by construction, not just convention, so there's no "one side updated, one side didn't" drift to probe for in this codebase. Both sides are *built* by `JwtSettings` too (`IssuingCredentials()` / `ValidationParameters()`), and HS256 is pinned via `ValidAlgorithms` on the validating side, so a mismatched-algorithm token is rejected rather than merely unreachable without the key.
 - `JWT_SIGNING_KEY` must be at least 32 UTF-8 bytes or the API refuses to start (`JwtSettings.MinimumSigningKeyBytes`). Probe the invariant, not the key: a build that boots on a short key has lost the check.
 - `ClockSkew = TimeSpan.Zero`, `MapInboundClaims = false`, **15-minute access token expiry**.
 - Test: can a token with `alg: none` or a mismatched algorithm be accepted? (Expect no — `ValidAlgorithms` pins HS256; `JwtSettingsTests` covers the HS512 case and proves the pin is what rejects it.)
@@ -43,14 +43,14 @@ For each finding, report: **Affected surface**, **Attack scenario**, **Impact**,
   notification email (resend confirmation, or a security notice) but must not measurably differ in
   response latency or shape from the account-creation path in a way a network observer could use.
 
-**Sign-in & password-reset enumeration (GHSA-28pc-cx5w-g6jp) and sign-in throttling (issue #300, now fixed)**
+**Sign-in & password-reset enumeration (GHSA-28pc-cx5w-g6jp) and sign-in throttling (issue #300)**
 
 - `POST /api/auth/login` — every refusal (unknown address, unconfirmed account, throttled address,
   wrong password) returns the identical generic `401` body `{ detail: "Invalid email or password." }`.
   There is no `423` or any other status that fires only for an account that exists — that used to be
   the oracle: five wrong passwords against a registered address returned `423` while an unregistered
   one returned `401` forever.
-- Brute-force protection is now counted per (account, source address) — `SignInThrottleStore`, keyed
+- Brute-force protection is counted per (account, source address) — `SignInThrottleStore`, keyed
   on `HttpContext.Connection.RemoteIpAddress` — rather than per account (Identity's own lockout is
   off). Note the source address is only as trustworthy as forwarded-header processing makes it; see
   "Forwarded-header trust" below for how to test spoofing that value.
@@ -187,8 +187,9 @@ mechanism and grants no access by itself — verify that claim along with the ex
 - Test that no session survives the request: after it, refresh with a token held by another client
   (must be `401`), and call `PUT /api/auth/profile`, `/role` or `/theme` with a still-valid access
   token (must not return a fresh JWT). Confirm the `409` body and headers carry no token or cookie.
-- Test the refusals: a request from the only Admin, and one from a User with a Driver grant, must
-  both be refused without creating a request.
+- Test the refusal: a request from the only Admin must be refused without creating a request. A User
+  holding a Driver grant is not refused (#634); while their request is open, each Driver output
+  (resolve, admission, copy commit, grant) must refuse them, and a cancel restores it as it was.
 
 **JWT claims decoded client-side**
 
@@ -487,5 +488,5 @@ Retained parser/service validation cases:
 
 **Error messages**
 
-- Unhandled exceptions flow through `ExceptionHandlingMiddleware` → RFC-7807 `application/problem+json`; mapped 4xx (e.g. `ArgumentException` / `InvalidOperationException` → 400, `KeyNotFoundException` → 404) include the exception message, while 500 hides it. A few controllers also return `BadRequest(ex.Message)` directly.
+- Unhandled exceptions flow through `ExceptionHandlingMiddleware` → RFC-7807 `application/problem+json`; mapped 4xx (e.g. `ArgumentException` / `InvalidOperationException` → 400, `KeyNotFoundException` → 404) include the exception message, while 500 hides it. A controller's own `BadRequest(...)` passes a fixed string, so exception text reaches a client only through those mapped exceptions.
 - Check: do any of those surfaced 4xx messages leak internal details (stack traces, connection strings, internal IDs) that should not reach the client?
