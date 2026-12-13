@@ -111,13 +111,16 @@ interactive reference at `/scalar/v1`. Both endpoints are mapped only inside
 stack is `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore`; package versions remain centrally
 managed in `Directory.Packages.props`.
 
-**Error handling:** `ExceptionHandlingMiddleware` (registered first) converts unhandled exceptions into
-RFC-7807 `application/problem+json`, status from the pure `ExceptionStatusMapper`
+**Error handling:** `ExceptionHandlingMiddleware` (second in the pipeline, inside only
+`RequestLoggingMiddleware`) converts unhandled exceptions into RFC-7807 `application/problem+json`,
+status from the pure `ExceptionStatusMapper`
 (`ArgumentException`/`InvalidOperationException` → 400, `KeyNotFoundException` → 404,
-`UnauthorizedAccessException` → 401, `IRacingNotLinkedException` / `ClaimedIdentityConflictException` → 409,
-`IRacingNotConfiguredException` / `EvidenceCopyUnavailableException` → 503, else 500 with its message hidden). The not-linked exception is
-the deliberate format exception: middleware preserves the established exact JSON
-`{ code: "IRACING_NOT_LINKED", message: "…" }` instead of ProblemDetails. A claimed-identity conflict
+`UnauthorizedAccessException` → 401, `IRacingNotLinkedException` / `AccountPendingDeletionException` /
+`ClaimedIdentityConflictException` → 409, `IRacingNotConfiguredException` /
+`DemoTeardownRequiredException` / `EvidenceCopyUnavailableException` → 503, else 500 with its message
+hidden). The two deliberate format exceptions skip ProblemDetails: middleware preserves the
+established exact not-linked JSON `{ code: "IRACING_NOT_LINKED", message: "…" }`, and writes the
+pending-deletion body described under sign-in below. A claimed-identity conflict
 uses ordinary ProblemDetails with a non-disclosing `detail`. Services should just `throw`;
 don't catch to `BadRequest(string)`. Controllers still return explicit results for non-exception
 outcomes needing a specific code (e.g. AuthController's `501` for the unimplemented OAuth callback).
