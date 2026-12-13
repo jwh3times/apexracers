@@ -15,6 +15,15 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.20] - 2026-12-13
+
+### Changed
+
+- Agent docs: the backend guide's error-handling list now names every exception the API maps to a
+  status, adding the pending-deletion `409` and the Demo-teardown `503`. It also says both the
+  not-linked and the pending-deletion `409` keep their own JSON shape instead of ProblemDetails, and
+  places the error-handling middleware correctly, inside request logging. No product behavior changes.
+
 ## [16.4.19] - 2026-12-13
 
 ### Changed
@@ -3113,7 +3122,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.19...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.20...HEAD
+[16.4.20]: https://github.com/jwh3times/apexracers/compare/v16.4.19...v16.4.20
 [16.4.19]: https://github.com/jwh3times/apexracers/compare/v16.4.18...v16.4.19
 [16.4.18]: https://github.com/jwh3times/apexracers/compare/v16.4.17...v16.4.18
 [16.4.17]: https://github.com/jwh3times/apexracers/compare/v16.4.16...v16.4.17
