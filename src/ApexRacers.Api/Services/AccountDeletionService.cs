@@ -80,9 +80,9 @@ public class AccountDeletionService(
     /// <summary>
     /// The User's own request: re-authenticates with <paramref name="currentPassword"/>, checks the
     /// typed <paramref name="confirmEmail"/> against the account's address, refuses the last Admin,
-    /// then puts the account into Pending Deletion and signs out every session. Repeating a request for an account already pending changes nothing and
-    /// returns its existing due date. A new request emails the owner a link that cancels it; a
-    /// repeated one sends nothing.
+    /// then puts the account into Pending Deletion and signs out every session. Repeating a request
+    /// for an account already pending changes nothing and returns its existing due date. A new
+    /// request emails the owner a link that cancels it; a repeated one sends nothing.
     /// </summary>
     /// <returns>When the account will be deleted.</returns>
     public async Task<DateTimeOffset> RequestAsync(

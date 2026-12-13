@@ -170,7 +170,7 @@ mechanism and grants no access by itself — verify that claim along with the ex
   last Admin; on success it revokes every refresh token and forgets every known device. A User
   holding a Driver grant can ask too (#634): while the request is open, `DriverAuthorityStore`
   refuses that User's Driver access (resolve, admission, copy commit, grant). Test that no Driver
-  output reaches them between the request and a cancel.
+  output reaches them between the request and a cancel, and that a cancel restores it as it was.
 - `POST /api/auth/login` — a correct password for an account in Pending Deletion returns `409`
   `{ code: "ACCOUNT_PENDING_DELETION", message, deletionDueAt }` with `no-store` and no session.
 - `POST /api/auth/cancel-deletion` — no `[Authorize]`; takes the same `{ email, password }` as
@@ -187,9 +187,7 @@ mechanism and grants no access by itself — verify that claim along with the ex
 - Test that no session survives the request: after it, refresh with a token held by another client
   (must be `401`), and call `PUT /api/auth/profile`, `/role` or `/theme` with a still-valid access
   token (must not return a fresh JWT). Confirm the `409` body and headers carry no token or cookie.
-- Test the refusal: a request from the only Admin must be refused without creating a request. A User
-  holding a Driver grant is not refused (#634); while their request is open, each Driver output
-  (resolve, admission, copy commit, grant) must refuse them, and a cancel restores it as it was.
+- Test the refusal: a request from the only Admin must be refused without creating a request.
 
 **JWT claims decoded client-side**
 
@@ -488,5 +486,5 @@ Retained parser/service validation cases:
 
 **Error messages**
 
-- Unhandled exceptions flow through `ExceptionHandlingMiddleware` → RFC-7807 `application/problem+json`; mapped 4xx (e.g. `ArgumentException` / `InvalidOperationException` → 400, `KeyNotFoundException` → 404) include the exception message, while 500 hides it. A controller's own `BadRequest(...)` passes a fixed string, so exception text reaches a client only through those mapped exceptions.
-- Check: do any of those surfaced 4xx messages leak internal details (stack traces, connection strings, internal IDs) that should not reach the client?
+- Unhandled exceptions flow through `ExceptionHandlingMiddleware` → RFC-7807 `application/problem+json`; every mapped status except the catch-all 500 includes the exception message as `detail` — the 4xx (e.g. `ArgumentException` / `InvalidOperationException` → 400, `KeyNotFoundException` → 404) and the 503s — and the 409 not-linked and pending-deletion bodies carry it as `message`; only 500 hides it. Controllers' `BadRequest(...)` calls pass fixed strings, but `AdminController.DeleteFlagAsync` returns `NotFound(ex.Message)` itself.
+- Check: do any of those surfaced messages (4xx, 503, the 409 bodies, the flag-delete `404`) leak internal details (stack traces, connection strings, internal IDs) that should not reach the client?
