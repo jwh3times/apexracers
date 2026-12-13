@@ -15,6 +15,16 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.21] - 2026-12-13
+
+### Changed
+
+- Agent docs and code comments: the `dotnet-api` agent now points to the backend guide's full
+  exception-to-status map instead of a partial copy, and names both `409` responses that keep their
+  own JSON shape. The error-handling middleware's summary and its registration comment now describe
+  the pending-deletion response and place the middleware correctly, inside request logging. No
+  product behavior changes.
+
 ## [16.4.20] - 2026-12-13
 
 ### Changed
@@ -3122,7 +3132,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.20...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.21...HEAD
+[16.4.21]: https://github.com/jwh3times/apexracers/compare/v16.4.20...v16.4.21
 [16.4.20]: https://github.com/jwh3times/apexracers/compare/v16.4.19...v16.4.20
 [16.4.19]: https://github.com/jwh3times/apexracers/compare/v16.4.18...v16.4.19
 [16.4.18]: https://github.com/jwh3times/apexracers/compare/v16.4.17...v16.4.18
