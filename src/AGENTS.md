@@ -117,9 +117,9 @@ RFC-7807 `application/problem+json`, status from the pure `ExceptionStatusMapper
 `UnauthorizedAccessException` → 401, `IRacingNotLinkedException` / `AccountPendingDeletionException` /
 `ClaimedIdentityConflictException` → 409, `IRacingNotConfiguredException` /
 `DemoTeardownRequiredException` / `EvidenceCopyUnavailableException` → 503, else 500 with its message
-hidden). The not-linked exception is the deliberate format exception: middleware preserves the
-established exact JSON
-`{ code: "IRACING_NOT_LINKED", message: "…" }` instead of ProblemDetails. A claimed-identity conflict
+hidden). The two deliberate format exceptions skip ProblemDetails: middleware preserves the
+established exact not-linked JSON `{ code: "IRACING_NOT_LINKED", message: "…" }`, and writes the
+pending-deletion body described under sign-in below. A claimed-identity conflict
 uses ordinary ProblemDetails with a non-disclosing `detail`. Services should just `throw`;
 don't catch to `BadRequest(string)`. Controllers still return explicit results for non-exception
 outcomes needing a specific code (e.g. AuthController's `501` for the unimplemented OAuth callback).
