@@ -442,8 +442,8 @@ app.Logger.LogInformation(
 // status code (after ExceptionHandlingMiddleware's exception → problem+json mapping).
 app.UseMiddleware<RequestLoggingMiddleware>();
 
-// First in the pipeline so it wraps every downstream component and turns any
-// unhandled exception into an RFC-7807 problem+json response.
+// Next, inside only RequestLoggingMiddleware, so it wraps every downstream component and
+// turns any unhandled exception into an RFC-7807 problem+json response.
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // Before UseStaticFiles so SPA assets get the headers too.
