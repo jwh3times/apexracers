@@ -7,9 +7,10 @@ namespace ApexRacers.Api.Middleware;
 
 /// <summary>
 /// Converts unhandled exceptions into RFC-7807 <c>application/problem+json</c>
-/// responses, with the status code chosen by <see cref="ExceptionStatusMapper"/>. The
-/// typed iRacing-not-linked failure retains its established <c>{ code, message }</c> JSON shape.
-/// Registered first in the pipeline so it wraps everything downstream. Controllers
+/// responses, with the status code chosen by <see cref="ExceptionStatusMapper"/>. Two typed 409s
+/// keep their own JSON instead: iRacing-not-linked its established <c>{ code, message }</c>, and
+/// pending deletion <c>{ code, message, deletionDueAt }</c> with <c>no-store</c>. Registered
+/// inside only <see cref="RequestLoggingMiddleware"/>, so it wraps everything downstream. Controllers
 /// may still return explicit status results (e.g. 404, 501) — those are
 /// ordinary results, not exceptions, and bypass this layer untouched.
 /// </summary>
