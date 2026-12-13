@@ -3,7 +3,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ApexRacers.Api.Services.Email;
 
-/// <summary>Fallback used when ACS is unconfigured. Logs metadata only — never the link/token.</summary>
+/// <summary>
+/// Fallback used when ACS is unconfigured. Logs a fixed "message withheld" warning only — never the
+/// recipient, subject, link or token.
+/// </summary>
 [ExcludeFromCodeCoverage]
 public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
 {
