@@ -16,9 +16,13 @@ name: Version
 #
 # The push uses a token from the release GitHub App, which the main ruleset lists as a bypass actor:
 # `GITHUB_TOKEN` cannot bypass a ruleset. The App's client ID is the RELEASE_APP_CLIENT_ID variable
-# and its private key the RELEASE_APP_PRIVATE_KEY secret. `[skip ci]` keeps the App's push from
-# starting this workflow again or any other push workflow, so `Build and Deploy` deploys the merge
-# commit and never the stamp commit, which only changes CHANGELOG.md and changelog.d/.
+# and its private key the RELEASE_APP_PRIVATE_KEY secret. That secret is an environment secret of
+# `release`, not a repository secret, because a repository secret is readable by a workflow on any
+# branch. `release`'s deployment-branch policy admits only `main`, so only a job running on main
+# can read the key. The environment and its policy live in repository settings, not in this file.
+# `[skip ci]` keeps the App's push from starting this workflow again or any other push workflow, so
+# `Build and Deploy` deploys the merge commit and never the stamp commit, which only changes
+# CHANGELOG.md and changelog.d/.
 #
 # To see which release a checkout corresponds to: git describe --tags
 
@@ -39,6 +43,8 @@ jobs:
   release:
     name: Stamp changelog and tag
     runs-on: ubuntu-latest
+    # Holds the release App's private key; its branch policy admits only main (see header).
+    environment: release
     steps:
       - name: Create release App token
         id: app-token
