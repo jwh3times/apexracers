@@ -49,8 +49,10 @@ Footer); `web/src/App.tsx` is the route list.
   Settings), which `DashboardPage` also renders directly. `CalculationSource` is the controlled
   picker for `PaceSourceContext`'s Lap Evidence Selection: Race Laps only, or Race Laps blended with
   Uploaded Laps, either all of them or only the Sim Session Types the User picks.
-  `LoadingIndicator` renders every busy state (`ResourceView`'s included): a static, full-contrast
-  label in an `<output>` beside a decorative pulsing dot. Never put `animate-pulse` on text; a guard
+  `LoadingIndicator` renders every loading message (`ResourceView`'s included): a static,
+  full-contrast label in an `<output>` beside a decorative pulsing dot. Other busy states, such as a
+  button's pending label (`Saving…`) and the telemetry page's "Parsing telemetry…" and "Uploading…"
+  headings, stay plain text that never pulses. Never put `animate-pulse` on text; a guard
   test in `LoadingIndicator.test.tsx` allows it only on the listed text-free elements (#671).
   `DriverDisclosure` supplies bounded protected personal/shared cards and own-User withdrawal;
   positive protected output remains limited to the controlled synthetic topology.

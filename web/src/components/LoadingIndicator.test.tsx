@@ -13,7 +13,7 @@ import LoadingIndicator from './LoadingIndicator';
 const ALLOWED_PULSES = [
   // LoadingIndicator's aria-hidden dot.
   { file: 'src/components/LoadingIndicator.tsx', fragment: 'bg-primary-container animate-pulse' },
-  // The telemetry drop zone's glow while a file is dragged over it.
+  // The telemetry drop zone's upload-icon circle while files upload (hovering only adds a still glow).
   { file: 'src/features/telemetry/TelemetryPage.tsx', fragment: "'animate-pulse shadow-[" },
   // The telemetry page's aria-hidden cloud_sync icon.
   {
