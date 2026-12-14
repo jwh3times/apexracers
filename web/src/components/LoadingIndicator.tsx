@@ -8,7 +8,7 @@ type LoadingIndicatorProps = {
 const DEFAULT_STYLE = 'text-body-fluid text-on-surface-variant';
 
 /**
- * A busy state: a static label beside a small pulsing dot. The label never fades, because
+ * A loading message: a static label beside a small pulsing dot. The label never fades, because
  * pulsing dim text takes it below WCAG AA contrast for part of every cycle (#671). The dot is
  * decorative and stops for anyone who prefers reduced motion. An `<output>` (implicit role
  * `status`, a polite live region), so it is valid wherever phrasing content is.

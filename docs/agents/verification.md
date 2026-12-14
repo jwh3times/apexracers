@@ -87,10 +87,10 @@ finished fix departs from the advisory or issue, say so and why in the PR body a
   only as context, never as a reason to stop. Prefer making a branch self-sufficient over a merge-order
   dependency between PRs.
 - **A measurement that changes between tries is a lead, not noise.** When an accessibility check
-  fails one try and passes the next, and its measured value differs between them, the page is
-  probably in an animated or transitional state. Read that state in the app before calling the
-  failure a flake. In #671 an axe `color-contrast` failure that passed on retry, at 4.48 on one try
-  and 4.16 on another, was a pulsing loading label that really did fall below 4.5:1.
+  fails on some tries and passes on others, or reports a different value on each failing try, the
+  page is probably in an animated or transitional state. Read that state in the app before calling
+  the failure a flake. In #671 an axe `color-contrast` failure that passed on retry, at 4.48 on one
+  try and 4.16 on another, was a pulsing loading label that really did fall below 4.5:1.
 - **Don't drop planned scope quietly.** Before deferring part of a slice, check the stated reason
   against the code; if the work is feasible, build it. A real deferral is stated plainly in the
   response and tracked as an actionable item, never left in a parenthetical.
