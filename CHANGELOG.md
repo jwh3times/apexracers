@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.28] - 2026-12-14
+
+### Changed
+
+- chore: Bump `dpage/pgadmin4` from `9.19` to `9.20` in the compose-minor-and-patch group (#692)
+
 ## [16.4.27] - 2026-12-14
 
 ### Changed
@@ -3187,7 +3193,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.27...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.28...HEAD
+[16.4.28]: https://github.com/jwh3times/apexracers/compare/v16.4.27...v16.4.28
 [16.4.27]: https://github.com/jwh3times/apexracers/compare/v16.4.26...v16.4.27
 [16.4.26]: https://github.com/jwh3times/apexracers/compare/v16.4.25...v16.4.26
 [16.4.25]: https://github.com/jwh3times/apexracers/compare/v16.4.24...v16.4.25
