@@ -9,6 +9,8 @@ The first line links the issue: "Closes #123" when this PR finishes issue 123, o
 "Part of #123" when it is one slice of a spec that stays open. A number in the PR
 title alone does not link the issue. Put "Refs #123" for other related issues in
 the Summary. Dependency bumps, docs-only changes and release prep may delete it.
+Use "close", "fix" or "resolve" (in any form) only in link lines at the top: GitHub
+closes every issue or pull request such a word names, wherever in the body it is.
 -->
 
 ## Summary
