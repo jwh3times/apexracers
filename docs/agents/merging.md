@@ -90,18 +90,20 @@ in the commit. Don't dismiss it: a dismissal doesn't survive the name reappearin
 - **Before pinning or overriding the dependency, check whether the advisory was withdrawn:**
   `gh api advisories/<GHSA-id> --jq .withdrawn_at`. A withdrawn advisory drops out of the audit, and
   the check clears with no dependency change.
-- **Scan again locally before writing the fix.** The red runs show only the advisories published
-  before they ran. A newer one can already be out: a second High advisory (GHSA-fq9x-gv3c-8fxr) was
-  published hours after the red runs #666 started from, and only a fresh run of the scan's own
-  command, `dotnet list ApexRacers.sln package --vulnerable --include-transitive`, showed it.
+- **Scan again locally before writing the fix.** A red run shows only the advisories published
+  before it ran, and a newer one can already be out: a second High advisory (GHSA-fq9x-gv3c-8fxr)
+  came out about 22 hours after the first, and #666 had to fix both. Before writing the fix, run
+  the scan's own command rather than relying on the runs already read:
+  `dotnet list ApexRacers.sln package --vulnerable --include-transitive`.
 - **When no direct bump clears a transitive advisory, pin it.** `Directory.Packages.props` sets
   `CentralPackageTransitivePinningEnabled`, so a `PackageVersion` for the transitive package
-  overrides the version its parent asks for. #666 pinned `Microsoft.Bcl.Cryptography` 10.0.16,
-  because even the newest `Microsoft.IdentityModel.Tokens` (8.25.0) still requires 10.0.2. After
-  pinning, `dotnet restore` must show no `NU1109` downgrade warning.
+  overrides the version its parent asks for; the comment above its `Microsoft.Bcl.Cryptography`
+  pin (#666) is the worked example. After pinning, `dotnet restore` must show no `NU1109`
+  downgrade warning.
 - **A fix PR that carries Dependabot's grouped bump replaces Dependabot's PR.** Say so in the fix
   PR's body without a closing keyword (see **Pull request template** in `docs/agents/dev-flow.md`).
-  Once the fix merges, close Dependabot's PR by hand if it is still open.
+  Once the fix merges, close Dependabot's PR by hand if it is still open, with a comment naming
+  the fix PR.
 - **Security Audit doesn't run on a push to `main`.** `.github/workflows/security-audit.yml`
   triggers only on `pull_request`, its weekly `schedule` and `workflow_dispatch`. To show the audit
   is green on `main` after a merge, run `gh workflow run security-audit.yml --ref main` and watch
