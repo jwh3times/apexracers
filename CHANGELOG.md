@@ -15,6 +15,17 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.27] - 2026-12-14
+
+### Changed
+
+- The frontend guides now say `LoadingIndicator` renders data-loading messages, not every busy
+  state: a button's pending label and the telemetry drop zone's heading stay plain text that never
+  pulses. The guard test's note on the telemetry pulse now describes the upload icon pulsing while
+  files upload.
+- The verification guide records that an accessibility check which passes on retry, or measures a
+  different value on each try, points at an animated state to read before calling it a flake (#671).
+
 ## [16.4.26] - 2026-12-13
 
 ### Changed
@@ -3176,7 +3187,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.26...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.27...HEAD
+[16.4.27]: https://github.com/jwh3times/apexracers/compare/v16.4.26...v16.4.27
 [16.4.26]: https://github.com/jwh3times/apexracers/compare/v16.4.25...v16.4.26
 [16.4.25]: https://github.com/jwh3times/apexracers/compare/v16.4.24...v16.4.25
 [16.4.24]: https://github.com/jwh3times/apexracers/compare/v16.4.23...v16.4.24
