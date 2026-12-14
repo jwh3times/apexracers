@@ -6,14 +6,16 @@ import LoadingIndicator from './LoadingIndicator';
 
 /**
  * Pulsing text drops below WCAG AA contrast for part of every cycle (#671): Tailwind's
- * `animate-pulse` takes opacity to 0.5, and `--text-dim` then reads at about 2.1–2.6:1. A busy
- * label renders through `LoadingIndicator`, which pulses only a decorative dot. These are the
- * only places allowed to use `animate-pulse`, each holding no text.
+ * `animate-pulse` takes opacity to 0.5, and `--text-dim` then reads at about 2.1–2.6:1. A
+ * data-loading message renders through `LoadingIndicator`, which pulses only a decorative dot,
+ * and other in-progress text stays plain. These are the only places allowed to use
+ * `animate-pulse`, each holding no text.
  */
 const ALLOWED_PULSES = [
   // LoadingIndicator's aria-hidden dot.
   { file: 'src/components/LoadingIndicator.tsx', fragment: 'bg-primary-container animate-pulse' },
-  // The telemetry drop zone's glow while a file is dragged over it.
+  // The telemetry drop zone's upload-icon circle while files upload; hovering adds only a
+  // still glow.
   { file: 'src/features/telemetry/TelemetryPage.tsx', fragment: "'animate-pulse shadow-[" },
   // The telemetry page's aria-hidden cloud_sync icon.
   {

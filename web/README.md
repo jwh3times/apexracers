@@ -282,6 +282,7 @@ Use `card-shadow` for shared card elevation and `scan-texture` for the optional 
 texture. Their theme-aware values live in `index.css`; do not copy the underlying CSS literals into
 components.
 
-**Busy states:** render a loading label with `LoadingIndicator`, which keeps the label static at full
-contrast and pulses only a decorative dot. Never put `animate-pulse` on text: its half-opacity
-keyframe fails WCAG AA contrast (#671).
+**Loading messages:** render a data-loading label with `LoadingIndicator`, which keeps the label
+static at full contrast and pulses only a decorative dot. Other in-progress text, such as a button's
+pending label, stays plain text. Never put `animate-pulse` on text: its half-opacity keyframe fails
+WCAG AA contrast (#671).
