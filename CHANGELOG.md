@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.4.31] - 2026-12-15
+
+### Changed
+
+- chore(deps-dev): Bump `postcss` from `8.5.34` to `8.5.35` in `/web` in the npm-minor-patch group (#696)
+
 ## [16.4.30] - 2026-12-15
 
 ### Changed
@@ -3205,7 +3211,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.30...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.4.31...HEAD
+[16.4.31]: https://github.com/jwh3times/apexracers/compare/v16.4.30...v16.4.31
 [16.4.30]: https://github.com/jwh3times/apexracers/compare/v16.4.29...v16.4.30
 [16.4.29]: https://github.com/jwh3times/apexracers/compare/v16.4.28...v16.4.29
 [16.4.28]: https://github.com/jwh3times/apexracers/compare/v16.4.27...v16.4.28
