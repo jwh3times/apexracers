@@ -170,6 +170,26 @@ public record AdminPendingDeletionDto(
     DateTimeOffset? StuckAt,
     string? StuckCause);
 
+/// <summary>
+/// A Field Exclusion as applied (#636). It deliberately carries no Customer ID: the Admin who
+/// applied it already holds it. <see cref="AlreadyApplied"/> is true when the Driver was already
+/// excluded, in which case nothing changed and these are the existing exclusion's values.
+/// </summary>
+public record AdminFieldExclusionAppliedDto(Guid Id, DateTimeOffset AppliedAt, bool AlreadyApplied);
+
+/// <summary>
+/// One active Field Exclusion, as the Admin page lists it (#636). The Customer ID is the excluded
+/// Driver's own, from their request; only <c>AdminOnly</c> routes return it.
+/// <see cref="AppliedByAdminEmail"/> is null once that Admin's account is gone.
+/// </summary>
+public record AdminFieldExclusionDto(
+    Guid Id,
+    long CustomerId,
+    DateTimeOffset RequestedAt,
+    DateTimeOffset AppliedAt,
+    string? AppliedByAdminEmail,
+    string Note);
+
 public record FeatureFlagDto(
     int Id,
     string Key,

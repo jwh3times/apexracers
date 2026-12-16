@@ -1179,6 +1179,33 @@ describe('api', () => {
     });
   });
 
+  // ── Field Exclusion (#636) ──────────────────────────────────────────────────
+
+  describe('applyFieldExclusion', () => {
+    it('calls POST /api/admin/field-exclusions with the Customer ID, request date and note', async () => {
+      mockFetchOk({ id: 'e1', appliedAt: '2026-12-15T10:00:00Z', alreadyApplied: false });
+      const body = { customerId: 654321, requestedAt: '2026-12-12T05:00:00.000Z', note: 'Asked.' };
+      const result = await api.applyFieldExclusion(body);
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/admin/field-exclusions',
+        expect.objectContaining({ method: 'POST', body: JSON.stringify(body) })
+      );
+      expect(result.alreadyApplied).toBe(false);
+    });
+  });
+
+  describe('getFieldExclusions', () => {
+    it('calls GET /api/admin/field-exclusions and passes the abort signal to fetch', async () => {
+      mockFetchOk([]);
+      const controller = new AbortController();
+      expect(await api.getFieldExclusions(controller.signal)).toEqual([]);
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/admin/field-exclusions',
+        expect.objectContaining({ signal: controller.signal })
+      );
+    });
+  });
+
   // ── setAdminUserRole ────────────────────────────────────────────────────────
 
   describe('setAdminUserRole', () => {

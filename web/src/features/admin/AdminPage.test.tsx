@@ -5,6 +5,7 @@ import AdminPage from './AdminPage';
 import { api, ApiError } from '../../services/api';
 import type {
   AdminAccountDeletionStarted,
+  AdminFieldExclusion,
   AdminPendingDeletion,
   AdminUser,
   FeatureFlag,
@@ -456,5 +457,137 @@ describe('AdminPage account deletion', () => {
     await openPendingTab();
 
     expect(getPending).toHaveBeenCalledWith(expect.any(AbortSignal));
+  });
+});
+
+describe('AdminPage Field Exclusions', () => {
+  const entry: AdminFieldExclusion = {
+    id: 'e1',
+    customerId: 123456,
+    requestedAt: '2026-12-10T05:00:00Z',
+    appliedAt: '2026-12-11T09:30:00Z',
+    appliedByAdminEmail: 'operator@example.com',
+    note: 'Asked by email on 10 December.',
+  };
+
+  let apply: MockInstance<typeof api.applyFieldExclusion>;
+  let getExclusions: MockInstance<typeof api.getFieldExclusions>;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(api, 'getAdminUsers').mockResolvedValue(mockUsers);
+    apply = vi.spyOn(api, 'applyFieldExclusion');
+    getExclusions = vi.spyOn(api, 'getFieldExclusions').mockResolvedValue([entry]);
+  });
+
+  async function openExclusionsTab() {
+    const user = userEvent.setup();
+    render(<AdminPage />);
+    await waitFor(() => screen.getByText('alice@example.com'));
+    await user.click(screen.getByRole('button', { name: /field exclusions/i }));
+    return user;
+  }
+
+  async function fillForm(
+    user: ReturnType<typeof userEvent.setup>,
+    customerId: string,
+    date: string,
+    note: string
+  ) {
+    await user.type(await screen.findByRole('spinbutton', { name: /customer id/i }), customerId);
+    const dateInput = screen.getByLabelText(/request date/i);
+    await user.clear(dateInput);
+    await user.type(dateInput, date);
+    await user.type(screen.getByRole('textbox', { name: /note/i }), note);
+  }
+
+  it('applies an exclusion with the Customer ID, request date and trimmed note, then lists it again', async () => {
+    apply.mockResolvedValue({ id: 'e2', appliedAt: '2026-12-15T10:00:00Z', alreadyApplied: false });
+    const user = await openExclusionsTab();
+    await screen.findByText('123456');
+
+    await fillForm(user, '654321', '2026-12-12', '  Asked by email.  ');
+    await user.click(screen.getByRole('button', { name: /apply exclusion/i }));
+
+    // The request date is the start of that day where the Admin is, and the note goes trimmed.
+    expect(apply).toHaveBeenCalledWith({
+      customerId: 654321,
+      requestedAt: new Date(2026, 11, 12).toISOString(),
+      note: 'Asked by email.',
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Customer ID 654321 is now left out of every Field.'
+    );
+    await waitFor(() => expect(getExclusions).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('spinbutton', { name: /customer id/i })).toHaveValue(null);
+  });
+
+  it('says nothing changed when the Driver was already excluded', async () => {
+    apply.mockResolvedValue({ id: 'e1', appliedAt: entry.appliedAt, alreadyApplied: true });
+    const user = await openExclusionsTab();
+
+    await fillForm(user, '123456', '2026-12-12', 'Asked again.');
+    await user.click(screen.getByRole('button', { name: /apply exclusion/i }));
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(
+      `Customer ID 123456 was already excluded on ${deletionDateLabel(entry.appliedAt)}. Nothing was changed.`
+    );
+    expect(status).not.toHaveTextContent(/is now left out/);
+  });
+
+  it('will not apply until a Customer ID and a note are given', async () => {
+    const user = await openExclusionsTab();
+    const submit = await screen.findByRole('button', { name: /apply exclusion/i });
+
+    expect(submit).toBeDisabled();
+    await user.type(screen.getByRole('spinbutton', { name: /customer id/i }), '654321');
+    expect(submit).toBeDisabled();
+    await user.type(screen.getByRole('textbox', { name: /note/i }), '   ');
+    expect(submit).toBeDisabled();
+    await user.type(screen.getByRole('textbox', { name: /note/i }), 'Asked.');
+    expect(submit).toBeEnabled();
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's refusal and keeps what was typed", async () => {
+    apply.mockRejectedValue(new ApiError(400, "The request date can't be in the future."));
+    const user = await openExclusionsTab();
+
+    await fillForm(user, '654321', '2026-12-12', 'Asked.');
+    await user.click(screen.getByRole('button', { name: /apply exclusion/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/can't be in the future/);
+    expect(screen.getByRole('spinbutton', { name: /customer id/i })).toHaveValue(654321);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('lists each exclusion with its Customer ID, dates, Admin and note', async () => {
+    getExclusions.mockResolvedValue([
+      entry,
+      { ...entry, id: 'e3', customerId: 777, appliedByAdminEmail: null },
+    ]);
+    await openExclusionsTab();
+
+    const row = (await screen.findByText('123456')).closest('tr')!;
+    expect(row).toHaveTextContent(deletionDateLabel(entry.requestedAt));
+    expect(row).toHaveTextContent(deletionDateLabel(entry.appliedAt));
+    expect(row).toHaveTextContent('operator@example.com');
+    expect(row).toHaveTextContent('Asked by email on 10 December.');
+    expect(screen.getByText('777').closest('tr')!).toHaveTextContent('Admin account removed');
+  });
+
+  it('says when no Driver is excluded', async () => {
+    getExclusions.mockResolvedValue([]);
+    await openExclusionsTab();
+
+    expect(await screen.findByText(/no drivers are excluded/i)).toBeInTheDocument();
+  });
+
+  it("shows the server's message when the exclusions could not be loaded", async () => {
+    getExclusions.mockRejectedValue(new ApiError(503, 'The list is unavailable right now.'));
+    await openExclusionsTab();
+
+    expect(await screen.findByText('The list is unavailable right now.')).toBeInTheDocument();
   });
 });

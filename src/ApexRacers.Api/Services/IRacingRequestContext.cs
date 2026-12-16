@@ -13,7 +13,7 @@ public sealed class IRacingRequestContext(FeatureFlagEligibility flags, IRacingD
         var provenance = active.Any(f => f.Key == "iracing-demo") ? DataProvenance.Demo
             : active.Any(f => f.Key == "iracing-live") ? DataProvenance.Real
             : DataProvenance.Unknown;
-        scope.Select(provenance);
+        scope.Select(provenance, userId);
         return provenance;
     }
 }
