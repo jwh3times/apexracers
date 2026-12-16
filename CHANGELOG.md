@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.5.1] - 2026-12-16
+
+### Changed
+
+- docs: say how Vitest's -t matches a test inside a describe block (#700)
+
 ## [16.5.0] - 2026-12-16
 
 ### Added
@@ -3243,7 +3249,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.5.0...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.5.1...HEAD
+[16.5.1]: https://github.com/jwh3times/apexracers/compare/v16.5.0...v16.5.1
 [16.5.0]: https://github.com/jwh3times/apexracers/compare/v16.4.33...v16.5.0
 [16.4.33]: https://github.com/jwh3times/apexracers/compare/v16.4.32...v16.4.33
 [16.4.32]: https://github.com/jwh3times/apexracers/compare/v16.4.31...v16.4.32
