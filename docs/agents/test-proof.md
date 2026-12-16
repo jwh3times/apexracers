@@ -7,6 +7,9 @@ pass.
 
 - `web/`: Vitest, `src/**/*.{test,spec}.{ts,tsx}`.
   - One file: `npx vitest run <file>`; one test by name: `npx vitest run <file> -t "<name>"`.
+    `<name>` is the bare test name, or the full name with its `describe` blocks joined by ` > `
+    (`-t "AdminPage Field Exclusions > says when no Driver is excluded"`). Joined by spaces it
+    matches nothing: Vitest 5.1 reports `Tests  N skipped (N)` and still exits 0.
   - The count is Vitest's `Tests  N passed (N)` line, which `mutate.mjs` reads already.
   - The scratch worktree links `web/node_modules`.
 - repo root: the .NET suite, `src/ApexRacers.Tests/**/*Tests.cs` (xUnit v3 on Microsoft Testing
