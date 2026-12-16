@@ -2,6 +2,7 @@ using ApexRacers.Api.Services;
 using ApexRacers.Api.Middleware;
 using ApexRacers.Core;
 using ApexRacers.Core.Models;
+using ApexRacers.Data;
 using ApexRacers.Tests.Helpers;
 using Xunit;
 using Microsoft.AspNetCore.Http;
@@ -51,5 +52,31 @@ public class IRacingRequestContextTests
         Assert.Equal(expected, await request.SelectAsync(null, ct));
         Assert.Equal(expected, scope.Provenance);
         Assert.Throws<InvalidOperationException>(() => scope.Select(DataProvenance.Real));
+    }
+
+    /// <summary>
+    /// The scope carries the signed-in User, so the race-results filter can keep an excluded Driver
+    /// in their own Field (Field Exclusion, #636); a request with no User carries none.
+    /// </summary>
+    [Fact]
+    public async Task SelectingTheScopeRecordsTheRequestsUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = DbContextFactory.Create();
+        db.FeatureFlags.RemoveRange(db.FeatureFlags);
+        db.FeatureFlags.Add(new FeatureFlag { Key = "iracing-live", Name = "Live", IsEnabled = true, MinimumRole = "Standard" });
+        var user = new ApplicationUser { Id = Guid.NewGuid(), DisplayName = "Synthetic User",
+            UserName = "synthetic@example.invalid", Email = "synthetic@example.invalid" };
+        db.Users.Add(user);
+        await db.SaveChangesAsync(ct);
+
+        var signedIn = new IRacingDataScope();
+        Assert.Equal(DataProvenance.Real,
+            await new IRacingRequestContext(new FeatureFlagEligibility(db), signedIn).SelectAsync(user.Id, ct));
+        Assert.Equal(user.Id, signedIn.RequestUserId);
+
+        var anonymous = new IRacingDataScope();
+        await new IRacingRequestContext(new FeatureFlagEligibility(db), anonymous).SelectAsync(null, ct);
+        Assert.Null(anonymous.RequestUserId);
     }
 }
