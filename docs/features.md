@@ -96,7 +96,9 @@ remaining provider/client/quota and deployed prerequisites.
 - **Admin controls:** manage non-Admin user roles and feature flags through an Admin-only panel.
   Admin promotion uses startup seeding; the role-management API cannot grant or remove Admin.
   The panel also starts an account deletion for a User who asked by email, with a recorded reason,
-  and lists every account in Pending Deletion (see [Access Model](#access-model) below).
+  and lists every account in Pending Deletion (see [Access Model](#access-model) below). Its Field
+  Exclusions tab applies a Field Exclusion for a Driver who asked by email and lists the active ones
+  (see [Access Model](#access-model) below).
 
 ## Access Model
 
@@ -159,6 +161,17 @@ the independent enforcement journal, then erases the account's own Driver data w
 the journal is unavailable, the deletion waits and the pass tries again. Signing in can still
 cancel it then only while the journal confirms it recorded nothing; once the journal has recorded
 the deletion, it can no longer be cancelled.
+
+A Driver without an account can ask by email to be left out of other people's Fields. An Admin who
+accepts the request applies a Field Exclusion (see [`CONTEXT.md`](../CONTEXT.md)) from the Admin
+panel with the Driver's Customer ID, the date they asked and a note; applying it again for the same
+Driver changes nothing. From the next read, the Driver's Race Laps leave every Field built from
+iRacing results, past Race Weeks included, so they no longer count toward anyone's Percentile Rank,
+Field Size or Field median, and stored readings that counted them are prepared again without them.
+Their stored results and the values iRacing awards, such as finishing positions and Strength of
+Field, are kept as iRacing gives them. If the Driver later becomes a User with a verified,
+consented link to that Driver, they are still measured in their own Field. Synthetic Demo Fields are
+never affected. An exclusion cannot be lifted yet.
 
 The application uses local account authentication with JWT access tokens and rotating
 refresh tokens. Users have one role at a time: `Standard`, `Beta`, `Alpha`, or `Admin`.

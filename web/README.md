@@ -104,7 +104,8 @@ the Development mail drop via `e2e/helpers/mail.ts` — set `E2E_MAIL_DIR` if th
 forged Demo namespace headers and unknown catalog IDs),
 `account-reauth.spec.ts` (changing the iRacing identity or verifying the email requires the current
 password), `admin.spec.ts` (provisions an Admin, then axe-audits `/admin`, the opened but unsubmitted
-start-deletion form and the Pending Deletions tab), and `gating.spec.ts` (feature-flag
+start-deletion form, the Pending Deletions tab and the Field Exclusions tab with its unsubmitted
+apply form), and `gating.spec.ts` (feature-flag
 gating — gated routes render synthetic demo content when `iracing-demo` is on, ComingSoon when off).
 
 **Content Security Policy:** `csp.spec.ts` checks the built SPA with enforcement enabled, including
@@ -139,7 +140,7 @@ e2e/
   a11y.spec.ts        ← WCAG 2.1 A/AA audits: 8 public + 7 authed pages, account deletion (axe-core)
   a11y-gated.spec.ts  ← axe audits of every iRacing-gated route under iracing-demo (E2E_DEMO=1)
   account-reauth.spec.ts ← current-password re-authentication for iRacing identity and email changes
-  admin.spec.ts       ← provisions an Admin and axe-audits /admin, its deletion form and Pending Deletions
+  admin.spec.ts       ← provisions an Admin and axe-audits /admin, its deletion form, Pending Deletions and Field Exclusions
   auth.spec.ts        ← logout, registration/confirm-email, and password-reset auth flows
   csp.spec.ts         ← built-SPA resource policy, Demo route groups (E2E_DEMO=1) and Development Scalar checks
   demo-provenance.spec.ts ← credential-free Demo evidence and server-selected namespace (E2E_DEMO=1)
