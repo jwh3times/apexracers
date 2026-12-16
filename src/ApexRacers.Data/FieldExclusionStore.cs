@@ -6,8 +6,8 @@ namespace ApexRacers.Data;
 
 /// <summary>
 /// Records Field Exclusions (#636, ADR 0010). Leaving the Driver out of Fields is the race-results
-/// query filter's job; applying one here also invalidates the stored readings whose Field held the
-/// Driver, so none of them still counts the Driver. Validation and presentation are the API's.
+/// query filter's job; applying one here also invalidates the stored readings whose Real Field held
+/// the Driver, so none of them still counts the Driver. Validation and presentation are the API's.
 /// </summary>
 public sealed class FieldExclusionStore(AppDbContext db, TimeProvider clock)
 {

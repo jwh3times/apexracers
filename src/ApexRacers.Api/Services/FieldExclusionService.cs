@@ -8,12 +8,14 @@ namespace ApexRacers.Api.Services;
 /// <summary>
 /// The Admin's side of Field Exclusion (#636, ADR 0010). A Driver without an account emails a
 /// request; an Admin who accepts it applies an exclusion for that Customer ID here, and the Driver
-/// leaves every Field from the next read. Applying it again changes nothing. There is no lift:
+/// leaves every Real Field from the next read (Demo Drivers are synthetic, so Demo Fields are never
+/// touched). Applying it again changes nothing. There is no lift:
 /// lifting needs the Driver's Verified Identity.
 /// </summary>
 public class FieldExclusionService(AppDbContext db, TimeProvider clock)
 {
     public const string CustomerIdInvalid = "Enter the Driver's iRacing Customer ID.";
+    public const string RequestedAtRequired = "Enter the date the Driver asked.";
     public const string RequestedInFuture = "The request date can't be in the future.";
     public const string NoteRequired = "Record a note on the request.";
     public static readonly string NoteTooLong =
@@ -26,6 +28,8 @@ public class FieldExclusionService(AppDbContext db, TimeProvider clock)
     {
         if (request.CustomerId is <= 0 or > int.MaxValue)
             throw new ArgumentException(CustomerIdInvalid, nameof(request));
+        if (request.RequestedAt == default)
+            throw new ArgumentException(RequestedAtRequired, nameof(request));
         if (request.RequestedAt > clock.GetUtcNow())
             throw new ArgumentException(RequestedInFuture, nameof(request));
         var note = request.Note?.Trim();

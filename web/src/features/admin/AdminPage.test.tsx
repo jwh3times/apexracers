@@ -547,6 +547,12 @@ describe('AdminPage Field Exclusions', () => {
     expect(submit).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: /note/i }), 'Asked.');
     expect(submit).toBeEnabled();
+
+    // A Customer ID past the largest iRacing issues (2³¹ − 1) is refused before it reaches the server.
+    const customerId = screen.getByRole('spinbutton', { name: /customer id/i });
+    await user.clear(customerId);
+    await user.type(customerId, '2147483648');
+    expect(submit).toBeDisabled();
     expect(apply).not.toHaveBeenCalled();
   });
 

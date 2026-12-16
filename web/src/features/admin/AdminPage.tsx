@@ -367,6 +367,9 @@ const INPUT_CLASS =
   'bg-surface-container-high border border-line-2 rounded text-on-surface font-body-sm text-body-sm px-3 py-2 focus:outline-none focus:border-primary-fixed-dim transition-colors';
 const LABEL_CLASS = 'font-label-caps text-label-caps text-on-surface-variant';
 
+/** The largest Customer ID iRacing issues, which the server also enforces. */
+const MAX_CUSTOMER_ID = 2_147_483_647;
+
 /** Applies a Field Exclusion for a Driver who asked by email. */
 function ApplyExclusionForm({ onApplied }: { onApplied: (message: string) => void }) {
   const [customerId, setCustomerId] = useState('');
@@ -375,7 +378,12 @@ function ApplyExclusionForm({ onApplied }: { onApplied: (message: string) => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = Number(customerId);
-  const valid = Number.isInteger(id) && id > 0 && requestedOn !== '' && note.trim() !== '';
+  const valid =
+    Number.isInteger(id) &&
+    id > 0 &&
+    id <= MAX_CUSTOMER_ID &&
+    requestedOn !== '' &&
+    note.trim() !== '';
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -425,6 +433,7 @@ function ApplyExclusionForm({ onApplied }: { onApplied: (message: string) => voi
             id="field-exclusion-customer"
             type="number"
             min={1}
+            max={MAX_CUSTOMER_ID}
             step={1}
             inputMode="numeric"
             required

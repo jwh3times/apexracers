@@ -164,14 +164,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IRacingDataSco
                 && c.Provenance == Provenance && c.UnavailableAt == null && c.VerifiedRemovedAt == null
                 && EvidencePurposes.Any(p => p.Id == c.PurposeId && p.Provenance == Provenance && p.Kind >= EvidencePurposeKind.SyntheticPreview && p.Kind <= EvidencePurposeKind.Sharing && p.Generation == c.Generation && p.OriginalEndedAt == null)));
         // Every Field reader passes through this filter, so a Field Exclusion (ADR 0010) is applied
-        // here: an excluded Driver's rows are dropped on read, except in their own request when they
-        // are a Verified User with Personal Analytics Consent, who is still measured in their own Field.
+        // here: an excluded Driver's Real rows are dropped on read, except in their own request when
+        // they are a Verified User with Personal Analytics Consent, who is still measured in their own
+        // Field. Demo Drivers are synthetic, so a Customer ID that happens to match one never hides it.
         // A new reader of race results must not IgnoreQueryFilters; add it to FieldExclusionTests.
         modelBuilder.Entity<SubsessionResult>().HasQueryFilter(r =>
             Provenance != DataProvenance.Unknown && r.Provenance == Provenance && EvidenceCopyMarkers.Any(c => c.Id == r.EvidenceCopyId
                 && c.Provenance == Provenance && c.UnavailableAt == null && c.VerifiedRemovedAt == null
                 && EvidencePurposes.Any(p => p.Id == c.PurposeId && p.Provenance == Provenance && p.Kind >= EvidencePurposeKind.SyntheticPreview && p.Kind <= EvidencePurposeKind.Sharing && p.Generation == c.Generation && p.OriginalEndedAt == null))
-            && (!FieldExclusions.Any(e => e.CustomerId == r.CustId && e.LiftedAt == null)
+            && (Provenance != DataProvenance.Real
+                || !FieldExclusions.Any(e => e.CustomerId == r.CustId && e.LiftedAt == null)
                 || DriverAuthorizationGrants.Any(g => g.UserId == RequestUserId && g.CustomerId == r.CustId && g.Provenance == Provenance
                     && g.BindingActive && g.ProofValid && g.PersonalConsentVersion == DriverAuthorizationPolicy.PersonalConsentVersion
                     && !AccountDeletionRequests.Any(d => d.UserId == g.UserId && d.CancelledAt == null))));

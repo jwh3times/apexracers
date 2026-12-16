@@ -496,15 +496,16 @@ public sealed class EvidenceCopyLifecycle(AppDbContext db, TimeProvider clock, I
 
     /// <summary>
     /// A Field Exclusion is a change in source inputs (ADR 0010): every stored copy derived from a
-    /// Field that holds the Driver's results (a percentile reading, and whatever depends on it) is
+    /// Real Field that holds the Driver's results (a percentile reading, and whatever depends on it) is
     /// invalidated, and is prepared again without the Driver on its next refresh. The official
-    /// copies themselves stay: their stored rows are unchanged, only how Fields read them is.
+    /// copies themselves stay: their stored rows are unchanged, only how Fields read them is. Demo
+    /// Fields are synthetic and never excluded, so nothing derived from them is touched.
     /// Runs in the caller's transaction, which must hold <see cref="LockCopyWritersAsync"/>.
     /// </summary>
     internal async Task InvalidateFieldContributionsAsync(long customerId, CancellationToken ct)
     {
         var sources = await db.SubsessionResults.IgnoreQueryFilters()
-            .Where(r => r.CustId == customerId && r.EvidenceCopyId != null)
+            .Where(r => r.Provenance == DataProvenance.Real && r.CustId == customerId && r.EvidenceCopyId != null)
             .Select(r => r.EvidenceCopyId!.Value).Distinct().ToListAsync(ct);
         if (sources.Count != 0) await InvalidateDependentsAsync(sources, Now, ct);
     }
