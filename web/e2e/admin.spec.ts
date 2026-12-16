@@ -29,5 +29,13 @@ test.describe('admin panel (WCAG 2.1 A/AA)', () => {
       page.getByRole('table').or(page.getByText(/no accounts are pending deletion/i))
     ).toBeVisible();
     await auditA11y(page);
+
+    // The Field Exclusions tab (#636): the apply form, not submitted, and the list or its note.
+    await page.getByRole('button', { name: /field exclusions/i }).click();
+    await expect(page.getByRole('spinbutton', { name: /customer id/i })).toBeVisible();
+    await expect(
+      page.getByRole('table').or(page.getByText(/no drivers are excluded/i))
+    ).toBeVisible();
+    await auditA11y(page);
   });
 });

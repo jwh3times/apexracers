@@ -10,7 +10,8 @@ namespace ApexRacers.Api.Controllers;
 [ApiController]
 [Route("api/admin")]
 [Authorize(Policy = "AdminOnly")]
-public class AdminController(AdminService admin, AccountDeletionService accountDeletion) : ControllerBase
+public class AdminController(AdminService admin, AccountDeletionService accountDeletion,
+    FieldExclusionService fieldExclusions) : ControllerBase
 {
     // ── Users ─────────────────────────────────────────────────────────────────
 
@@ -48,6 +49,30 @@ public class AdminController(AdminService admin, AccountDeletionService accountD
     [HttpGet("pending-deletions")]
     public async Task<IActionResult> GetPendingDeletionsAsync(CancellationToken ct) =>
         Ok(await accountDeletion.ListPendingAsync(ct));
+
+    // ── Field Exclusion (#636) ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Applies a Field Exclusion for a Driver who asked by email, recording the calling Admin, the
+    /// request date and a note. From the next read the Driver is left out of every Field. For a
+    /// Driver already excluded it changes nothing and says so.
+    /// </summary>
+    [ProducesResponseType<AdminFieldExclusionAppliedDto>(StatusCodes.Status200OK)]
+    [HttpPost("field-exclusions")]
+    public async Task<IActionResult> ApplyFieldExclusionAsync(
+        [FromBody] AdminApplyFieldExclusionRequest request, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var adminId))
+            return Unauthorized();
+
+        return Ok(await fieldExclusions.ApplyAsync(adminId, request, ct));
+    }
+
+    /// <summary>Every active Field Exclusion, most recently applied first.</summary>
+    [ProducesResponseType<IReadOnlyList<AdminFieldExclusionDto>>(StatusCodes.Status200OK)]
+    [HttpGet("field-exclusions")]
+    public async Task<IActionResult> GetFieldExclusionsAsync(CancellationToken ct) =>
+        Ok(await fieldExclusions.ListAsync(ct));
 
     // ── Feature flags ─────────────────────────────────────────────────────────
 

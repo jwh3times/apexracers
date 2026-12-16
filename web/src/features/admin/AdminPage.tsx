@@ -348,6 +348,229 @@ function PendingDeletionsTab() {
   );
 }
 
+// ── Field Exclusion (#636) ────────────────────────────────────────────────────
+
+/** Today's date where the Admin is, as a date input's `YYYY-MM-DD` value. */
+function todayInputValue(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** The start of a date input's day where the Admin is, as an ISO-8601 time. */
+function startOfDayIso(value: string): string {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day).toISOString();
+}
+
+const INPUT_CLASS =
+  'bg-surface-container-high border border-line-2 rounded text-on-surface font-body-sm text-body-sm px-3 py-2 focus:outline-none focus:border-primary-fixed-dim transition-colors';
+const LABEL_CLASS = 'font-label-caps text-label-caps text-on-surface-variant';
+
+/** The largest Customer ID iRacing issues, which the server also enforces. */
+const MAX_CUSTOMER_ID = 2_147_483_647;
+
+/** Applies a Field Exclusion for a Driver who asked by email. */
+function ApplyExclusionForm({ onApplied }: { onApplied: (message: string) => void }) {
+  const [customerId, setCustomerId] = useState('');
+  const [requestedOn, setRequestedOn] = useState(todayInputValue);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = Number(customerId);
+  const valid =
+    Number.isInteger(id) &&
+    id > 0 &&
+    id <= MAX_CUSTOMER_ID &&
+    requestedOn !== '' &&
+    note.trim() !== '';
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const applied = await api.applyFieldExclusion({
+        customerId: id,
+        requestedAt: startOfDayIso(requestedOn),
+        note: note.trim(),
+      });
+      setCustomerId('');
+      setNote('');
+      onApplied(
+        applied.alreadyApplied
+          ? `Customer ID ${id} was already excluded on ${deletionDateLabel(applied.appliedAt)}. Nothing was changed.`
+          : `Customer ID ${id} is now left out of every Field.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not apply the exclusion.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="glass-panel rounded-xl border border-line-2 p-6">
+      <h3 className="font-headline-sm text-headline-sm text-on-surface mb-2">Apply an exclusion</h3>
+      <p
+        id="field-exclusion-help"
+        className="font-body-sm text-body-sm text-on-surface-variant mb-4 max-w-3xl"
+      >
+        Only for a Driver who asked by email to be left out. From the next read, their Race Laps
+        leave every Field, past races included. Their stored results and the values iRacing awards
+        are kept. An exclusion can&apos;t be lifted here.
+      </p>
+      <form
+        onSubmit={submit}
+        aria-describedby="field-exclusion-help"
+        className="grid grid-cols-1 md:grid-cols-3 gap-4"
+      >
+        <div className="flex flex-col gap-1">
+          <label htmlFor="field-exclusion-customer" className={LABEL_CLASS}>
+            CUSTOMER ID
+          </label>
+          <input
+            id="field-exclusion-customer"
+            type="number"
+            min={1}
+            max={MAX_CUSTOMER_ID}
+            step={1}
+            inputMode="numeric"
+            required
+            value={customerId}
+            onChange={e => setCustomerId(e.target.value)}
+            className={INPUT_CLASS}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="field-exclusion-date" className={LABEL_CLASS}>
+            REQUEST DATE
+          </label>
+          <input
+            id="field-exclusion-date"
+            type="date"
+            required
+            max={todayInputValue()}
+            value={requestedOn}
+            onChange={e => setRequestedOn(e.target.value)}
+            className={INPUT_CLASS}
+          />
+        </div>
+        <div className="flex flex-col gap-1 md:col-span-3">
+          <label htmlFor="field-exclusion-note" className={LABEL_CLASS}>
+            NOTE
+          </label>
+          <textarea
+            id="field-exclusion-note"
+            required
+            maxLength={500}
+            rows={2}
+            value={note}
+            onChange={e => setNote(e.target.value)}
+            className={INPUT_CLASS}
+          />
+        </div>
+        {error && (
+          <p role="alert" className="md:col-span-3 text-error font-body-sm text-body-sm">
+            {error}
+          </p>
+        )}
+        <div className="md:col-span-3">
+          <button
+            type="submit"
+            disabled={busy || !valid}
+            className="bg-primary-fixed-dim text-on-primary-fixed-variant px-4 py-2 rounded font-body-sm text-body-sm hover:opacity-90 transition-opacity disabled:opacity-50"
+          >
+            {busy ? 'Applying…' : 'Apply exclusion'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function FieldExclusionsList({ reloadKey }: { reloadKey: number }) {
+  const resource = useResource(signal => api.getFieldExclusions(signal), [reloadKey], {
+    fallbackMessage: 'Failed to load Field Exclusions.',
+  });
+
+  if (resource.status !== 'ok') return <ResourceView resource={resource} />;
+  const entries = resource.data;
+  if (entries.length === 0)
+    return (
+      <p className="font-body-sm text-body-sm text-on-surface-variant">No Drivers are excluded.</p>
+    );
+
+  return (
+    <div className="glass-panel rounded-xl overflow-hidden border border-line-2">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-surface-container/50 border-b border-line-2">
+              <th className="p-4 font-label-caps text-label-caps text-on-surface-variant">
+                CUSTOMER ID
+              </th>
+              <th className="p-4 font-label-caps text-label-caps text-on-surface-variant">
+                REQUESTED
+              </th>
+              <th className="p-4 font-label-caps text-label-caps text-on-surface-variant">
+                APPLIED
+              </th>
+              <th className="p-4 font-label-caps text-label-caps text-on-surface-variant">NOTE</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map(entry => (
+              <tr
+                key={entry.id}
+                className="border-b border-surface-container-high last:border-b-0 align-top"
+              >
+                <td className="p-4 font-body-sm text-body-sm text-on-surface font-mono">
+                  {entry.customerId}
+                </td>
+                <td className="p-4 font-body-sm text-body-sm text-on-surface">
+                  {deletionDateLabel(entry.requestedAt)}
+                </td>
+                <td className="p-4">
+                  <p className="font-body-sm text-body-sm text-on-surface">
+                    {deletionDateLabel(entry.appliedAt)}
+                  </p>
+                  <p className="font-body-sm text-[12px] text-on-surface-variant mt-0.5">
+                    {entry.appliedByAdminEmail ?? 'Admin account removed'}
+                  </p>
+                </td>
+                <td className="p-4 font-body-sm text-body-sm text-on-surface-variant">
+                  {entry.note}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function FieldExclusionsTab() {
+  const [reloadKey, setReloadKey] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <ApplyExclusionForm
+        onApplied={message => {
+          setNotice(message);
+          setReloadKey(k => k + 1);
+        }}
+      />
+      {notice && (
+        <output className="block text-on-surface font-body-sm text-body-sm">{notice}</output>
+      )}
+      <FieldExclusionsList reloadKey={reloadKey} />
+    </div>
+  );
+}
+
 // ── Feature flags tab ─────────────────────────────────────────────────────────
 
 const BLANK_FLAG = {
@@ -680,11 +903,12 @@ function FlagsTab() {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-type Tab = 'users' | 'deletions' | 'flags';
+type Tab = 'users' | 'deletions' | 'exclusions' | 'flags';
 
 const TAB_LABELS: Record<Tab, string> = {
   users: 'Users',
   deletions: 'Pending Deletions',
+  exclusions: 'Field Exclusions',
   flags: 'Feature Flags',
 };
 
@@ -698,7 +922,7 @@ export default function AdminPage() {
           Admin Panel
         </h1>
         <p className="font-body-sm text-body-sm text-on-surface-variant">
-          Manage users, roles, account deletions and feature flags.
+          Manage users, roles, account deletions, Field Exclusions and feature flags.
         </p>
       </div>
 
@@ -720,6 +944,7 @@ export default function AdminPage() {
 
       {tab === 'users' && <UsersTab />}
       {tab === 'deletions' && <PendingDeletionsTab />}
+      {tab === 'exclusions' && <FieldExclusionsTab />}
       {tab === 'flags' && <FlagsTab />}
     </main>
   );

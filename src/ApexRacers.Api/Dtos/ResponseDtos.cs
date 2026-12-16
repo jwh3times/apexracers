@@ -170,6 +170,26 @@ public record AdminPendingDeletionDto(
     DateTimeOffset? StuckAt,
     string? StuckCause);
 
+/// <summary>
+/// A Field Exclusion as applied (#636). It deliberately carries no Customer ID: the Admin who
+/// applied it already holds it. <see cref="AlreadyApplied"/> is true when the Driver was already
+/// excluded, in which case nothing changed and these are the existing exclusion's values.
+/// </summary>
+public record AdminFieldExclusionAppliedDto(Guid Id, DateTimeOffset AppliedAt, bool AlreadyApplied);
+
+/// <summary>
+/// One active Field Exclusion, as the Admin page lists it (#636). The Customer ID is the excluded
+/// Driver's own, from their request; only <c>AdminOnly</c> routes return it.
+/// <see cref="AppliedByAdminEmail"/> is null once that Admin's account is gone.
+/// </summary>
+public record AdminFieldExclusionDto(
+    Guid Id,
+    long CustomerId,
+    DateTimeOffset RequestedAt,
+    DateTimeOffset AppliedAt,
+    string? AppliedByAdminEmail,
+    string Note);
+
 public record FeatureFlagDto(
     int Id,
     string Key,
@@ -572,7 +592,9 @@ public record DriverComparisonDto(
 /// not always the whole field iRacing classified: a Race Result names exactly one Driver, so team
 /// entries and AI entries produce none and are absent from <c>Results</c> while still having held
 /// finishing positions. <c>TeamEntryCount</c> and <c>AiEntryCount</c> say how many are missing —
-/// both zero means the field is complete, and both null means it was never counted.
+/// both zero means no team or AI entry is missing, and both null means it was never counted. A Driver
+/// with a Field Exclusion (ADR 0010) is absent too, and isn't counted: their finishing position is
+/// kept on every other row, so the positions can skip.
 /// <c>SplitIndex</c> is zero-based with 0 the strongest Split; it and <c>SplitCount</c> are null
 /// together when the Split's position is unknown, so 0 never stands in for "we don't know".
 /// </summary>

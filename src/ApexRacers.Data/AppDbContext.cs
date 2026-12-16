@@ -13,6 +13,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IRacingDataSco
 {
     private readonly IRacingDataScope _dataScope = dataScope ?? new();
     public DataProvenance Provenance => _dataScope.Provenance;
+
+    /// <summary>The request's authenticated User, for the Field Exclusion exception in the
+    /// race-results query filter; see <see cref="IRacingDataScope.RequestUserId"/>.</summary>
+    public Guid? RequestUserId => _dataScope.RequestUserId;
     public DbSet<QuarantinedDataCache> QuarantinedDataCaches => Set<QuarantinedDataCache>();
     public DbSet<ProvenanceMigrationInventory> ProvenanceMigrationInventory => Set<ProvenanceMigrationInventory>();
     public DbSet<Series> Series => Set<Series>();
@@ -41,6 +45,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IRacingDataSco
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
     public DbSet<SignInAccountFailure> SignInAccountFailures => Set<SignInAccountFailure>();
     public DbSet<AccountDeletionRequest> AccountDeletionRequests => Set<AccountDeletionRequest>();
+    public DbSet<FieldExclusion> FieldExclusions => Set<FieldExclusion>();
 
     public DbSet<DriverAuthorizationGrant> DriverAuthorizationGrants => Set<DriverAuthorizationGrant>();
     public DbSet<DriverProofReceipt> DriverProofReceipts => Set<DriverProofReceipt>();
@@ -158,10 +163,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IRacingDataSco
             Provenance != DataProvenance.Unknown && s.Provenance == Provenance && EvidenceCopyMarkers.Any(c => c.Id == s.EvidenceCopyId
                 && c.Provenance == Provenance && c.UnavailableAt == null && c.VerifiedRemovedAt == null
                 && EvidencePurposes.Any(p => p.Id == c.PurposeId && p.Provenance == Provenance && p.Kind >= EvidencePurposeKind.SyntheticPreview && p.Kind <= EvidencePurposeKind.Sharing && p.Generation == c.Generation && p.OriginalEndedAt == null)));
+        // Every Field reader passes through this filter, so a Field Exclusion (ADR 0010) is applied
+        // here: an excluded Driver's Real rows are dropped on read, except in their own request when
+        // they are a Verified User with Personal Analytics Consent, who is still measured in their own
+        // Field. Demo Drivers are synthetic, so a Customer ID that happens to match one never hides it.
+        // A new reader of race results must not IgnoreQueryFilters; add it to FieldExclusionTests.
         modelBuilder.Entity<SubsessionResult>().HasQueryFilter(r =>
             Provenance != DataProvenance.Unknown && r.Provenance == Provenance && EvidenceCopyMarkers.Any(c => c.Id == r.EvidenceCopyId
                 && c.Provenance == Provenance && c.UnavailableAt == null && c.VerifiedRemovedAt == null
-                && EvidencePurposes.Any(p => p.Id == c.PurposeId && p.Provenance == Provenance && p.Kind >= EvidencePurposeKind.SyntheticPreview && p.Kind <= EvidencePurposeKind.Sharing && p.Generation == c.Generation && p.OriginalEndedAt == null)));
+                && EvidencePurposes.Any(p => p.Id == c.PurposeId && p.Provenance == Provenance && p.Kind >= EvidencePurposeKind.SyntheticPreview && p.Kind <= EvidencePurposeKind.Sharing && p.Generation == c.Generation && p.OriginalEndedAt == null))
+            && (Provenance != DataProvenance.Real
+                || !FieldExclusions.Any(e => e.CustomerId == r.CustId && e.LiftedAt == null)
+                || DriverAuthorizationGrants.Any(g => g.UserId == RequestUserId && g.CustomerId == r.CustId && g.Provenance == Provenance
+                    && g.BindingActive && g.ProofValid && g.PersonalConsentVersion == DriverAuthorizationPolicy.PersonalConsentVersion
+                    && !AccountDeletionRequests.Any(d => d.UserId == g.UserId && d.CancelledAt == null))));
         modelBuilder.Entity<CarPercentileResult>().HasQueryFilter(r =>
             Provenance != DataProvenance.Unknown && r.Provenance == Provenance && EvidenceCopyMarkers.Any(c => c.Id == r.EvidenceCopyId
                 && c.Provenance == Provenance && c.UnavailableAt == null && c.VerifiedRemovedAt == null

@@ -18,15 +18,30 @@ namespace ApexRacers.Tests.References;
 public sealed class RealProvenanceContractTests
 {
     // Actions that may still bind a Customer ID. Each is either Demo-only (its controller is outside
-    // the Real-allowed set, so Real and Unknown provenance cannot reach it) or the caller's own
-    // Claimed Identity, which the session token echoes back to the same caller.
+    // the Real-allowed set, so Real and Unknown provenance cannot reach it), the caller's own
+    // Claimed Identity, which the session token echoes back to the same caller, or an AdminOnly
+    // action on a Driver's own request.
     private static readonly HashSet<string> CustomerIdInputExceptions = new(StringComparer.Ordinal)
     {
         "Compare.GetAsync",      // Demo-only: a Rival is by definition another Driver.
         "Rivals.AddAsync",       // Demo-only: synthetic Rivals; Real uses scoped Follow references.
         "Rivals.RemoveAsync",    // Demo-only, as above.
         "Auth.UpdateProfileAsync", // The caller's own Claimed Identity, never another Driver's.
+        // AdminOnly (#636): the Customer ID a Driver sent with their Field Exclusion request.
+        "Admin.ApplyFieldExclusionAsync",
     };
+
+    // Real-allowed actions whose response may carry a Customer ID. Each is AdminOnly and returns
+    // only Customer IDs that their Drivers sent to the maintainer themselves.
+    private static readonly HashSet<string> CustomerIdResponseExceptions = new(StringComparer.Ordinal)
+    {
+        // #636: each Field Exclusion's Customer ID, so the maintainer can answer questions about one.
+        "Admin.GetFieldExclusionsAsync",
+    };
+
+    // Exceptions that Real provenance can reach, so they must stay behind AdminOnly.
+    private static IEnumerable<string> AdminExceptions =>
+        CustomerIdInputExceptions.Concat(CustomerIdResponseExceptions).Where(e => e.StartsWith("Admin.", StringComparison.Ordinal));
 
     [Fact]
     public void No_action_binds_a_Customer_ID_except_the_named_exceptions()
@@ -38,8 +53,25 @@ public sealed class RealProvenanceContractTests
 
         Assert.Equal(CustomerIdInputExceptions.Order(), binding.Order());
         // The Demo-only exceptions must stay unreachable under Real and Unknown provenance.
-        foreach (var demoOnly in CustomerIdInputExceptions.Where(e => !e.StartsWith("Auth.", StringComparison.Ordinal)))
+        foreach (var demoOnly in CustomerIdInputExceptions.Where(e => !e.StartsWith("Auth.", StringComparison.Ordinal)
+                     && !e.StartsWith("Admin.", StringComparison.Ordinal)))
             Assert.DoesNotContain(demoOnly.Split('.')[0], LegacyDriverAccessGuard.RealAllowedControllers);
+    }
+
+    [Fact]
+    public void Every_Admin_exception_requires_the_AdminOnly_policy()
+    {
+        var actions = Actions().ToDictionary(a => a.Key, StringComparer.Ordinal);
+        Assert.NotEmpty(AdminExceptions);
+        foreach (var key in AdminExceptions)
+        {
+            var action = actions[key];
+            var policies = action.Method.GetCustomAttributes<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>(true)
+                .Concat(action.Method.DeclaringType!.GetCustomAttributes<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>(true))
+                .Select(a => a.Policy);
+            Assert.Contains("AdminOnly", policies);
+            Assert.Empty(action.Method.GetCustomAttributes<Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute>(true));
+        }
     }
 
     [Fact]
@@ -72,9 +104,11 @@ public sealed class RealProvenanceContractTests
         Assert.Empty(undeclared);
         var carrying = allowed
             .SelectMany(a => SuccessResponses(a.Method).Where(t => t is not null)
-                .SelectMany(t => CustomerIdPaths(t!)).Select(path => a.Key + " → " + path))
+                .SelectMany(t => CustomerIdPaths(t!)).Select(path => (a.Key, Path: a.Key + " → " + path)))
             .ToList();
-        Assert.Empty(carrying);
+        Assert.Empty(carrying.Where(c => !CustomerIdResponseExceptions.Contains(c.Key)).Select(c => c.Path));
+        // Each named exception still exists and still carries one, so the list can't go stale.
+        Assert.Equal(CustomerIdResponseExceptions.Order(), carrying.Select(c => c.Key).Distinct().Order());
     }
 
     /// <summary>The 2xx responses an action declares; a null type is a declared empty body.</summary>

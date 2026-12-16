@@ -255,6 +255,35 @@ export interface AdminPendingDeletion {
   stuckCause: string | null;
 }
 
+/** What an Admin sends to apply a Field Exclusion (`AdminApplyFieldExclusionRequest`). */
+export interface ApplyFieldExclusionRequest {
+  customerId: number;
+  /** When the Driver asked, as an ISO-8601 time. */
+  requestedAt: string;
+  note: string;
+}
+
+/**
+ * A Field Exclusion as applied (`AdminFieldExclusionAppliedDto`). `alreadyApplied` means the Driver
+ * was already excluded, so nothing changed and these are the existing exclusion's values.
+ */
+export interface AdminFieldExclusionApplied {
+  id: string;
+  appliedAt: string;
+  alreadyApplied: boolean;
+}
+
+/** One active Field Exclusion, as the Admin page lists it (`AdminFieldExclusionDto`). */
+export interface AdminFieldExclusion {
+  id: string;
+  customerId: number;
+  requestedAt: string;
+  appliedAt: string;
+  /** Null once the applying Admin's account has gone. */
+  appliedByAdminEmail: string | null;
+  note: string;
+}
+
 export interface FeatureFlag {
   id: number;
   key: string;
@@ -1266,6 +1295,19 @@ export const api = {
   /** GET /api/admin/pending-deletions — every account in Pending Deletion, soonest due first */
   getAdminPendingDeletions(signal?: AbortSignal): Promise<AdminPendingDeletion[]> {
     return request('/api/admin/pending-deletions', { signal });
+  },
+
+  /**
+   * POST /api/admin/field-exclusions — applies a Field Exclusion for a Driver who asked by email.
+   * Applying one that is already active changes nothing.
+   */
+  applyFieldExclusion(body: ApplyFieldExclusionRequest): Promise<AdminFieldExclusionApplied> {
+    return request('/api/admin/field-exclusions', { method: 'POST', json: body });
+  },
+
+  /** GET /api/admin/field-exclusions — every active Field Exclusion, most recently applied first */
+  getFieldExclusions(signal?: AbortSignal): Promise<AdminFieldExclusion[]> {
+    return request('/api/admin/field-exclusions', { signal });
   },
 
   /** GET /api/admin/feature-flags — all flags regardless of enabled state */

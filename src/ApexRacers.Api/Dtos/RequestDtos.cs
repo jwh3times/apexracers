@@ -12,6 +12,12 @@ public record AdminUpdateUserRoleRequest(string Role);
 
 /// <summary>An Admin starting an account deletion for a User who asked by email (#635).</summary>
 public record AdminRequestAccountDeletionRequest(string? Reason);
+
+/// <summary>
+/// An Admin applying a Field Exclusion for a Driver who asked by email (#636):
+/// <see cref="RequestedAt"/> is when they asked, and <see cref="Note"/> is required.
+/// </summary>
+public record AdminApplyFieldExclusionRequest(long CustomerId, DateTimeOffset RequestedAt, string? Note);
 public record CreateFeatureFlagRequest(string Key, string Name, string? Description, bool IsEnabled, string MinimumRole);
 public record UpdateFeatureFlagRequest(string Name, string? Description, bool IsEnabled, string MinimumRole);
 public record RefreshRequest(string RefreshToken);
