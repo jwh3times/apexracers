@@ -234,6 +234,14 @@ Policies in `Program.cs`:
   carries the cancel link or its token.
 - `GET /api/admin/pending-deletions` (#635) — requires `AdminOnly`; lists every open request with
   the User's email and the requesting Admin's email. Test with non-Admin tokens.
+- `POST /api/admin/field-exclusions` (#636) — requires `AdminOnly`; takes `{ customerId,
+  requestedAt, note }` (Customer ID 1 to 2^31−1, request date not in the future, note required and
+  at most 500 characters) and returns `{ id, appliedAt, alreadyApplied }`, never a Customer ID. Test
+  with non-Admin tokens. Repeating it for an excluded Driver must change nothing. An invalid request
+  is `400` and records nothing.
+- `GET /api/admin/field-exclusions` (#636) — requires `AdminOnly`; lists every active exclusion with
+  its Customer ID, one of the two named Admin exceptions in `RealProvenanceContractTests`. Test with
+  non-Admin tokens.
 - `GET /api/admin/feature-flags` — requires `AdminOnly`. Test with non-Admin tokens.
 - `POST /api/admin/feature-flags` — requires `AdminOnly`.
 - `PUT /api/admin/feature-flags/:id` — requires `AdminOnly`.
