@@ -192,3 +192,13 @@ disclose a finding before its fix ships, so track the fix as a draft item on the
 - **When only some findings ship:** append `## Implementation progress` instead, leave the advisory
   `draft`, set its board item to In Progress, and open a tracked issue for the rest. Say outright which
   findings are **not** fixed.
+
+## Dependabot catch-up
+
+`gh pr comment <n> --body "@dependabot rebase"`. Dependabot answers it with a rebase, which keeps its
+branch maintainable. A conflicting Dependabot PR is rebased the same way: `gh pr update-branch` cannot
+clear a conflict, and a merge commit pushed onto its branch can stop Dependabot from rebasing it later.
+
+## Deploys
+
+- `deploy.yml`
