@@ -77,6 +77,15 @@ terminality. Missing history closes actual personal/discovery HTTP and does not 
 catalog or namespace. The broader Publication tests also exercise independent continuity loss,
 killed writers, new catalogs, physical source loss and lost checkpoints.
 
+The Field Exclusion scenario (#637, `FieldExclusionRestoreTests`) snapshots a current-model primary
+database before an exclusion is applied, with the Field Exclusion journal in a separate database
+excluded from the snapshot, then physically restores it. The restore removes the exclusion and
+brings back the stored reading that counted the Driver. A fresh process over the restored database
+refuses Real Field output with `FieldExclusionUnavailableException` (503), and its race-results
+query filter reads no Real row, until reconciliation puts the exclusion back with its original ID
+and dates, no Admin and the fixed reapplied note, and invalidates that reading. A second
+reconciliation changes nothing.
+
 The Demo scenario restores a real synthetic `--ci` catalog and Demo cache. Ordinary API startup
 serves useful no-store Demo profile output. It then disables Demo, runs the actual purge SQL and
 verifies physical teardown **before** the Real acquisition simulation. Real remains unavailable

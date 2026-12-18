@@ -18,8 +18,9 @@ journal configured.
 
 `IndependentJournal.BlobDriverJournal` (in `ApexRacers.Data`) implements both interfaces. The Driver authority and publication stores apply
 the history checks only when the journal they hold `is IPublicationHistoryAuthority`; a journal-only
-adapter would skip them without error. The registration resolves the same singleton for both
-interfaces.
+adapter would skip them without error. It is also the `IFieldExclusionJournal` (see
+[Field Exclusions](#field-exclusions) below), and the registration resolves the same singleton for
+all three interfaces.
 
 ## Records
 
@@ -153,12 +154,12 @@ the settings, never their values. Only a complete, valid set selects the blob ad
 (`DefaultAzureCredential`); there is no connection-string or shared-key path. Only the API host
 registers the journal; ingestion never resolves it.
 
-`INDEPENDENT_JOURNAL_WRITE_GENESIS=true` is a one-time provisioning switch. Startup writes nothing:
-the adapter writes genesis (conditional create) during the first journal read or write made with
-the setting `true`, and only when both containers are completely empty. Ordinary API startup makes
-no journal call, so setting it and restarting the API writes no genesis; provisioning has to make
-that first call itself. Records without a genesis are never re-anchored. The operator removes the
-setting once genesis exists.
+`INDEPENDENT_JOURNAL_WRITE_GENESIS=true` is a one-time provisioning switch. The adapter writes
+genesis (conditional create) during the first journal read or write made with the setting `true`,
+and only when both containers are completely empty. The API's cleanup service reads the Field
+Exclusion journal in its first pass at startup (#637), so with the setting `true` and both
+containers empty, starting or restarting the API writes genesis. Records without a genesis are
+never re-anchored. The operator removes the setting once genesis exists.
 
 No production code constructs `PublicationReleaseStore` yet. When a controlled or Live publication
 path does, it must pass the same trusted epoch.

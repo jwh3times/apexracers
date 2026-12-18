@@ -237,7 +237,11 @@ Policies in `Program.cs`:
   requestedAt, note }` (Customer ID 1 to 2^31−1, request date not in the future, note required and
   at most 500 characters) and returns `{ id, appliedAt, alreadyApplied }`, never a Customer ID. Test
   with non-Admin tokens. Repeating it for an excluded Driver must change nothing. An invalid request
-  is `400` and records nothing.
+  is `400` and records nothing. When the independent journal can't confirm the exclusion, it is
+  `503` with `no-store` and the database records nothing (#637); a host with no journal configured
+  refuses every apply. Until the API process has reconciled exclusions with the journal, every Real
+  Field reader answers the same `503`, so a restored database can't serve a Field that still counts
+  an excluded Driver.
 - `GET /api/admin/field-exclusions` (#636) — requires `AdminOnly`; lists every active exclusion with
   its Customer ID, one of the two named Admin exceptions in `RealProvenanceContractTests`. Test with
   non-Admin tokens.
