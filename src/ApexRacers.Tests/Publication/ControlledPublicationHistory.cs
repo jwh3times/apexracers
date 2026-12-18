@@ -11,9 +11,12 @@ namespace ApexRacers.Tests.Publication;
 /// <summary>Separate real PostgreSQL synthetic authority with explicit trusted genesis. The
 /// committed count/hash survives trailing-row loss; a different genesis is never an empty reset.</summary>
 internal sealed class ControlledPublicationHistory(string connectionString, Guid epoch, LifecycleGates gates)
-    : IPublicationHistoryAuthority, IDriverEnforcementJournal
+    : IPublicationHistoryAuthority, IDriverEnforcementJournal, IFieldExclusionJournal
 {
     private readonly PersistedSyntheticJournal journal = new(connectionString, gates);
+    public Task<FieldExclusionJournalState> ReadFieldExclusionsAsync(CancellationToken ct = default) => journal.ReadFieldExclusionsAsync(ct);
+    public Task<FieldExclusionRecord> AppendFieldExclusionAsync(FieldExclusionRecord record, CancellationToken ct = default) =>
+        journal.AppendFieldExclusionAsync(record, ct);
     public Task<DriverUserEnforcement> ReadUserAsync(Guid userId, CancellationToken ct = default) => journal.ReadUserAsync(userId, ct);
     public Task<DriverJournalState> ReadAsync(DriverScope scope, CancellationToken ct = default) => journal.ReadAsync(scope, ct);
     public Task<DriverLifecycleIntent> AppendAsync(DriverLifecycleIntent intent, CancellationToken ct = default) => journal.AppendAsync(intent, ct);

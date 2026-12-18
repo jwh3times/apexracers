@@ -101,6 +101,7 @@ public class RivalService(AppDbContext db, CachedIRacingClient cached)
     public async Task<IReadOnlyList<RivalSuggestionDto>> SuggestionsAsync(
         Guid userId, long callerCustId, CancellationToken ct)
     {
+        db.EnsureFieldExclusionsCurrent();
         var mySubIds = db.SubsessionResults
             .Where(r => r.CustId == callerCustId)
             .Select(r => r.SubsessionId);

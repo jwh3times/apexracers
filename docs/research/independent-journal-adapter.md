@@ -32,12 +32,14 @@ permission and is compatible with version-level immutability.
 | enforcement | `operations/{operation}`                    | The operation's claim: the intent it belongs to     |
 | enforcement | `intents/{user}/{scope}/{operation}`         | One `DriverLifecycleIntent` per operation           |
 | enforcement | `reconciled/{user}/{scope}/{operation}/{revision}` | A reconciliation of that operation at that revision |
+| enforcement | `field-operations/{operation}`               | A Field Exclusion operation's claim (#637)          |
+| enforcement | `field-exclusions/{customer}/{operation}`    | One `FieldExclusionRecord`: an apply or a lift      |
 | history     | `genesis`                                    | Epoch and key fingerprints (plaintext JSON)         |
 | history     | `releases/{sequence}`                        | One reservation (`PublicationAccounting` as reserved) |
 | history     | `dispatched/{release}`                       | Dispatch start, bound to release and incarnation    |
 | history     | `terminal/{release}`                         | Checkpoint outcome, bound to release and incarnation |
 
-`{user}`, `{scope}`, `{operation}` and `{release}` are HMAC-SHA256 segments under the *name* key, so no
+`{user}`, `{scope}`, `{operation}`, `{customer}` and `{release}` are HMAC-SHA256 segments under the *name* key, so no
 name carries a User ID, Customer ID or release ID. Payloads are AES-GCM encrypted under a separate
 *payload* key, with the blob name as associated data: a record copied under another name fails
 authentication rather than reading as a different fact. The records must decrypt, not just hash,
@@ -65,6 +67,33 @@ same scenarios against both.
 - **Conservative fold.** A release that has both a dispatch record and a proven-unsent checkpoint
   reads as terminal and possibly sent (`ProvenUnsent = false`). Under write-once retention, a stricter
   rule (making the whole history unavailable) would close publication until the records expired.
+
+## Field Exclusions
+
+[#637](https://github.com/jwh3times/apexracers/issues/637) adds `IFieldExclusionJournal`, which the
+same `BlobDriverJournal` instance implements under the same genesis. A `FieldExclusionRecord` holds
+only what ADR 0010 keeps: the operation ID, Customer ID, kind (apply or lift), request date and
+recorded time. It holds no User, grant, Admin or note, because the record is write-once and
+outlives the exclusion. A lift also names the apply it ends.
+
+- **Append** claims `field-operations/{operation}` first, then writes the record under its Customer
+  ID. A re-append returns the stored record with its first clocks. The same operation ID with another
+  Customer ID or kind is refused.
+- **A lift is checked before it is written.** It must name an apply of the same Customer ID that is
+  already recorded. A lift that named nothing would leave write-once records the read can never
+  fold, which would close Field output until they expired.
+- **Read** folds every record into the active applies. A record under the wrong name, a lift with no
+  matching apply, or anything unreadable makes the whole state unavailable.
+
+`FieldExclusionStore` writes the journal before the database: when the append fails, the Admin
+action is refused with 503 and the database records nothing. Reconciliation runs in the API's first
+cleanup pass at startup and on every pass after it. It compares the two by Customer ID, puts back
+each exclusion the journal holds and the database lacks, with its original dates, and invalidates
+the stored readings that counted that Driver. It also appends each active exclusion the journal
+lacks (one applied before #637 shipped). The process's `FieldExclusionGuard` records each pass's
+outcome. Until a pass succeeds, every Real Field reader refuses with 503 through
+`AppDbContext.EnsureFieldExclusionsCurrent`, and the race-results query filter reads no Real row.
+A pass that fails closes Field output again. Demo Fields are synthetic and are never closed.
 
 ## Uncertain writes
 

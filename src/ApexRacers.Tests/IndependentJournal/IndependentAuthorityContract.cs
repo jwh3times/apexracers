@@ -24,7 +24,63 @@ public abstract class IndependentAuthorityContract
     /// <summary>A fresh, genesis-anchored authority implementing both interfaces.</summary>
     protected abstract Task<IAuthority> CreateAsync();
 
-    public interface IAuthority : IDriverEnforcementJournal, IPublicationHistoryAuthority;
+    public interface IAuthority : IDriverEnforcementJournal, IPublicationHistoryAuthority, IFieldExclusionJournal;
+
+    [Fact]
+    public async Task A_Field_Exclusion_is_idempotent_keeps_its_first_clocks_and_belongs_to_one_Driver()
+    {
+        var authority = await CreateAsync();
+        Assert.Equal((true, 0), Count(await authority.ReadFieldExclusionsAsync(Ct)));
+        var apply = FieldExclusionRecord.Apply(Guid.NewGuid(), CustomerId(), Loss.AddDays(-1), Loss);
+
+        await authority.AppendFieldExclusionAsync(apply, Ct);
+        var replay = await authority.AppendFieldExclusionAsync(apply with { RecordedAt = Loss.AddHours(3) }, Ct);
+
+        Assert.Equal(apply, replay);
+        var state = await authority.ReadFieldExclusionsAsync(Ct);
+        Assert.True(state.Available);
+        Assert.Equal([apply], state.Active);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            authority.AppendFieldExclusionAsync(apply with { CustomerId = apply.CustomerId + 1 }, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => authority.AppendFieldExclusionAsync(
+            apply with { Kind = FieldExclusionRecordKind.Lift, LiftsOperationId = Guid.NewGuid() }, Ct));
+        Assert.Equal([apply], (await authority.ReadFieldExclusionsAsync(Ct)).Active);
+    }
+
+    [Fact]
+    public async Task A_lift_ends_the_apply_it_names_and_nothing_else()
+    {
+        var authority = await CreateAsync();
+        var customer = CustomerId();
+        var first = FieldExclusionRecord.Apply(Guid.NewGuid(), customer, Loss.AddDays(-2), Loss);
+        var second = FieldExclusionRecord.Apply(Guid.NewGuid(), customer, Loss.AddDays(-1), Loss.AddHours(1));
+        var other = FieldExclusionRecord.Apply(Guid.NewGuid(), customer + 1, Loss.AddDays(-1), Loss.AddHours(2));
+        foreach (var record in new[] { first, second, other }) await authority.AppendFieldExclusionAsync(record, Ct);
+
+        await authority.AppendFieldExclusionAsync(new(Guid.NewGuid(), customer, FieldExclusionRecordKind.Lift,
+            Loss.AddDays(1), Loss.AddDays(1), first.OperationId), Ct);
+
+        Assert.Equal([second, other], (await authority.ReadFieldExclusionsAsync(Ct)).Active);
+    }
+
+    [Fact]
+    public async Task A_lift_with_no_apply_of_that_Driver_is_refused_and_the_journal_stays_readable()
+    {
+        var authority = await CreateAsync();
+        var apply = FieldExclusionRecord.Apply(Guid.NewGuid(), CustomerId(), Loss.AddDays(-1), Loss);
+        await authority.AppendFieldExclusionAsync(apply, Ct);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => authority.AppendFieldExclusionAsync(new(Guid.NewGuid(),
+            apply.CustomerId, FieldExclusionRecordKind.Lift, Loss, Loss, Guid.NewGuid()), Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => authority.AppendFieldExclusionAsync(new(Guid.NewGuid(),
+            apply.CustomerId + 1, FieldExclusionRecordKind.Lift, Loss, Loss, apply.OperationId), Ct));
+
+        Assert.Equal((true, 1), Count(await authority.ReadFieldExclusionsAsync(Ct)));
+    }
+
+    private static (bool, int) Count(FieldExclusionJournalState state) => (state.Available, state.Active.Count);
+
+    private static long CustomerId() => Random.Shared.Next(1, 1_000_000);
 
     [Fact]
     public async Task Journal_first_intent_is_idempotent_and_keeps_its_original_clock()
@@ -203,11 +259,16 @@ public sealed class ControlledFixtureContractTests(PostgreSqlFixture postgres) :
             new NpgsqlConnectionStringBuilder(postgres.Container.GetConnectionString()) { Database = name }.ConnectionString,
             Guid.NewGuid(), new LifecycleGates());
         await history.InitializeGenesisAsync(Ct);
-        return new Both(history, history);
+        return new Both(history, history, history);
     }
 
-    private sealed class Both(IDriverEnforcementJournal journal, IPublicationHistoryAuthority history) : IAuthority
+    private sealed class Both(IDriverEnforcementJournal journal, IPublicationHistoryAuthority history,
+        IFieldExclusionJournal exclusions) : IAuthority
     {
+        public Task<FieldExclusionJournalState> ReadFieldExclusionsAsync(CancellationToken ct = default) =>
+            exclusions.ReadFieldExclusionsAsync(ct);
+        public Task<FieldExclusionRecord> AppendFieldExclusionAsync(FieldExclusionRecord record, CancellationToken ct = default) =>
+            exclusions.AppendFieldExclusionAsync(record, ct);
         public Task<DriverUserEnforcement> ReadUserAsync(Guid userId, CancellationToken ct = default) => journal.ReadUserAsync(userId, ct);
         public Task<DriverJournalState> ReadAsync(DriverScope scope, CancellationToken ct = default) => journal.ReadAsync(scope, ct);
         public Task<DriverLifecycleIntent> AppendAsync(DriverLifecycleIntent intent, CancellationToken ct = default) => journal.AppendAsync(intent, ct);
@@ -219,7 +280,8 @@ public sealed class ControlledFixtureContractTests(PostgreSqlFixture postgres) :
             history.CheckpointAsync(releaseId, incarnation, provenUnsent, ct);
     }
 
-    internal static IAuthority Wrap(IDriverEnforcementJournal journal, IPublicationHistoryAuthority history) => new Both(journal, history);
+    internal static IAuthority Wrap(IDriverEnforcementJournal journal, IPublicationHistoryAuthority history,
+        IFieldExclusionJournal exclusions) => new Both(journal, history, exclusions);
 }
 
 /// <summary>The same contract against the production blob adapter.</summary>
@@ -229,6 +291,6 @@ public sealed class BlobAdapterContractTests(AzuriteFixture storage) : Independe
     {
         var containers = await storage.CreateContainersAsync(Ct);
         var adapter = new BlobDriverJournal(containers.Enforcement, containers.History, BlobDriverJournalTests.Settings(), TimeProvider.System);
-        return ControlledFixtureContractTests.Wrap(adapter, adapter);
+        return ControlledFixtureContractTests.Wrap(adapter, adapter, adapter);
     }
 }

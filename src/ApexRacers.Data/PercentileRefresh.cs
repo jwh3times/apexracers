@@ -158,6 +158,7 @@ public sealed class PercentileRefresh(AppDbContext db, TimeProvider clock, IDriv
         int[] cars, WeekInput[] weeks, Dictionary<Guid, RaceWeekWindow> windows, CancellationToken ct)
     {
         if (weekIds.Length == 0 || cars.Length == 0) return new([], []);
+        db.EnsureFieldExclusionsCurrent();
         var query = db.SubsessionResults.AsNoTracking().Where(r => r.Subsession.WeekId != null
             && weekIds.Contains(r.Subsession.WeekId.Value) && cars.Contains(r.CarId) && r.BestLapSeconds > 0
             && r.Subsession.TrackId == r.Subsession.Week!.TrackId);
@@ -344,6 +345,7 @@ public sealed class PercentileRefresh(AppDbContext db, TimeProvider clock, IDriv
         int? seriesId, WeekInput[] weeks, Dictionary<Guid, RaceWeekWindow> windows, CancellationToken ct)
     {
         var ids = weeks.Select(w => w.Id).ToArray();
+        db.EnsureFieldExclusionsCurrent();
         var field = db.SubsessionResults.AsNoTracking().Where(r => r.Subsession.WeekId != null
             && ids.Contains(r.Subsession.WeekId.Value) && r.BestLapSeconds > 0 && r.Subsession.TrackId == r.Subsession.Week!.TrackId);
         if (owner is not null) field = field.Where(r => r.Subsession.OfficialSession);

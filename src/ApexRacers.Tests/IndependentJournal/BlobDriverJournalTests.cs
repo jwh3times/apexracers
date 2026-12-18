@@ -209,6 +209,108 @@ public sealed class BlobDriverJournalTests(AzuriteFixture storage) : IClassFixtu
     }
 
     [Fact]
+    public async Task A_tampered_or_moved_Field_Exclusion_reads_as_unavailable()
+    {
+        var (journal, containers) = await NewJournalAsync();
+        var raw = storage.Raw(containers.Enforcement);
+        await journal.AppendFieldExclusionAsync(Exclusion(4242), Ct);
+        var victimName = Assert.Single(await NamesAsync(raw, "field-exclusions/"));
+        await journal.AppendFieldExclusionAsync(Exclusion(4243), Ct);
+        var otherName = Assert.Single((await NamesAsync(raw, "field-exclusions/")).Where(n => n != victimName));
+
+        // Another Driver's record copied under the victim's Customer ID must not read as theirs.
+        var moved = (await raw.GetBlobClient(otherName).DownloadContentAsync(Ct)).Value.Content;
+        var copy = victimName[..victimName.LastIndexOf('/')] + "/" + new string('0', 64);
+        await raw.GetBlobClient(copy).UploadAsync(moved, Ct);
+        Assert.False((await journal.ReadFieldExclusionsAsync(Ct)).Available);
+        await raw.DeleteBlobAsync(copy, cancellationToken: Ct);
+        Assert.True((await journal.ReadFieldExclusionsAsync(Ct)).Available);
+
+        var bytes = (await raw.GetBlobClient(otherName).DownloadContentAsync(Ct)).Value.Content.ToArray();
+        bytes[^1] ^= 0xFF;
+        await raw.GetBlobClient(otherName).UploadAsync(BinaryData.FromBytes(bytes), overwrite: true, Ct);
+        Assert.False((await journal.ReadFieldExclusionsAsync(Ct)).Available);
+    }
+
+    [Fact]
+    public async Task A_lift_whose_apply_is_gone_makes_Field_Exclusions_unavailable()
+    {
+        var (journal, containers) = await NewJournalAsync();
+        var raw = storage.Raw(containers.Enforcement);
+        var apply = Exclusion(4242);
+        await journal.AppendFieldExclusionAsync(apply, Ct);
+        var applyName = Assert.Single(await NamesAsync(raw, "field-exclusions/"));
+        await journal.AppendFieldExclusionAsync(new(Guid.NewGuid(), 4242, FieldExclusionRecordKind.Lift, Loss, Loss, apply.OperationId), Ct);
+        Assert.Equal((true, 0), ((await journal.ReadFieldExclusionsAsync(Ct)).Available, (await journal.ReadFieldExclusionsAsync(Ct)).Active.Count));
+
+        await raw.DeleteBlobAsync(applyName, cancellationToken: Ct);
+
+        Assert.False((await journal.ReadFieldExclusionsAsync(Ct)).Available);
+    }
+
+    [Fact]
+    public async Task A_Field_Exclusion_whose_append_stays_uncertain_fails_yet_already_holds()
+    {
+        var lose = new LoseResponsePolicy(m => m.Request.Method == Azure.Core.RequestMethod.Put && m.Request.Uri.Path.Contains("/field-exclusions/"), 3);
+        var (journal, _) = await NewJournalAsync(policies: lose);
+        var apply = Exclusion(4242);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => journal.AppendFieldExclusionAsync(apply, Ct));
+        Assert.Equal(3, lose.Lost);
+
+        // The caller treats it as not done, but the exclusion only withholds, so holding it is safe.
+        Assert.Equal([apply], (await journal.ReadFieldExclusionsAsync(Ct)).Active);
+        Assert.Equal(apply, await journal.AppendFieldExclusionAsync(apply with { RecordedAt = Loss.AddDays(1) }, Ct));
+    }
+
+    [Fact]
+    public async Task Field_Exclusions_only_create_absent_blobs_and_store_no_raw_Customer_ID()
+    {
+        var recording = new RecordingPolicy();
+        var (journal, containers) = await NewJournalAsync(policies: recording);
+        var apply = Exclusion(987654321);
+        await journal.AppendFieldExclusionAsync(apply, Ct);
+        await journal.AppendFieldExclusionAsync(apply, Ct);
+        await journal.AppendFieldExclusionAsync(new(Guid.NewGuid(), 987654321, FieldExclusionRecordKind.Lift, Loss, Loss, apply.OperationId), Ct);
+        await journal.ReadFieldExclusionsAsync(Ct);
+
+        Assert.DoesNotContain(recording.Requests, r => r.Method == "DELETE");
+        Assert.All(recording.Requests.Where(r => r.Method == "PUT"), r =>
+        {
+            Assert.Equal("*", r.IfNoneMatch);
+            Assert.Equal("BlockBlob", r.BlobType);
+        });
+        string[] forbidden = ["987654321", apply.OperationId.ToString("N"), apply.OperationId.ToString("D")];
+        await foreach (var item in storage.Raw(containers.Enforcement).GetBlobsAsync(
+            Azure.Storage.Blobs.Models.BlobTraits.Metadata, Azure.Storage.Blobs.Models.BlobStates.None, null, Ct))
+        {
+            var content = (await storage.Raw(containers.Enforcement).GetBlobClient(item.Name).DownloadContentAsync(Ct)).Value.Content.ToString();
+            foreach (var value in forbidden)
+            {
+                Assert.DoesNotContain(value, item.Name, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(value, content, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(item.Metadata, m => m.Value.Contains(value, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+        Assert.Equal(2, (await NamesAsync(storage.Raw(containers.Enforcement), "field-exclusions/")).Count);
+        Assert.Equal(2, (await NamesAsync(storage.Raw(containers.Enforcement), "field-operations/")).Count);
+    }
+
+    [Fact]
+    public async Task Field_Exclusion_cancellation_propagates_instead_of_reading_as_unavailable()
+    {
+        var (journal, _) = await NewJournalAsync();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => journal.ReadFieldExclusionsAsync(cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => journal.AppendFieldExclusionAsync(Exclusion(4242), cancelled.Token));
+    }
+
+    private static FieldExclusionRecord Exclusion(long customerId) =>
+        FieldExclusionRecord.Apply(Guid.NewGuid(), customerId, Loss.AddDays(-1), Loss);
+
+    [Fact]
     public async Task A_lost_append_response_resolves_to_the_stored_record()
     {
         var lose = new LoseResponsePolicy(m => m.Request.Method == Azure.Core.RequestMethod.Put && m.Request.Uri.Path.Contains("/intents/"), 1);

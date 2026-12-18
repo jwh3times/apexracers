@@ -75,6 +75,7 @@ public static partial class IndependentJournalRegistration
         {
             services.AddSingleton<IDriverEnforcementJournal, UnavailableDriverEnforcementJournal>();
             services.AddSingleton<IPublicationHistoryAuthority, UnavailablePublicationHistory>();
+            services.AddSingleton<IFieldExclusionJournal, UnavailableFieldExclusionJournal>();
             return;
         }
         services.AddSingleton(sp =>
@@ -83,10 +84,11 @@ public static partial class IndependentJournalRegistration
             return new BlobDriverJournal(account.GetBlobContainerClient(options.EnforcementContainer),
                 account.GetBlobContainerClient(options.HistoryContainer), options.Settings, sp.GetRequiredService<TimeProvider>());
         });
-        // One instance answers both: the Driver stores apply history checks only when the journal
-        // they hold is also the history authority.
+        // One instance answers all three: the Driver stores apply history checks only when the journal
+        // they hold is also the history authority, and Field Exclusions share its trust anchor.
         services.AddSingleton<IDriverEnforcementJournal>(sp => sp.GetRequiredService<BlobDriverJournal>());
         services.AddSingleton<IPublicationHistoryAuthority>(sp => sp.GetRequiredService<BlobDriverJournal>());
+        services.AddSingleton<IFieldExclusionJournal>(sp => sp.GetRequiredService<BlobDriverJournal>());
     }
 
     /// <summary>The base64 of exactly 32 bytes, or null.</summary>

@@ -17,7 +17,12 @@ and tracked-copy work through `Data.DriverAuthorityStore`. Ordinary startup regi
 ownership-proof adapter. The enforcement journal and publication history are one `BlobDriverJournal`
 (write-once blob storage, independent of primary restore), selected by
 `IndependentJournalRegistration` only when every required `INDEPENDENT_JOURNAL_*` setting is
-present and every supplied one is valid; otherwise the unavailable adapters remain. Positive protected publication is limited to
+present and every supplied one is valid; otherwise the unavailable adapters remain. The same
+instance is the `IFieldExclusionJournal` (#637). A Field Exclusion is journaled before the database
+records it, or is refused with 503. Until the cleanup service reconciles the database with the
+journal, `FieldExclusionGuard` keeps every Real Field reader at 503
+(`AppDbContext.EnsureFieldExclusionsCurrent`, backed by the race-results query filter), so a
+restored database can't count an excluded Driver. Positive protected publication is limited to
 controlled synthetic hosts. A stored claim or an `iracing_id` JWT claim grants no Driver access.
 For lifecycle transitions, protected results, recovery or copy changes, read
 `docs/research/driver-lifecycle-admission-spine.md` before extending these modules, and

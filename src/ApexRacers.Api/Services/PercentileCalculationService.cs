@@ -41,6 +41,7 @@ public class PercentileCalculationService(
                 TrackName = (string?)w.Track.Name, TrackConfigName = (string?)w.Track.ConfigName })
             .FirstOrDefaultAsync(ct);
         if (lookupWeek is null) return null;
+        db.EnsureFieldExclusionsCurrent();
         var field = await db.SubsessionResults.Where(r => r.Subsession.WeekId == lookupWeek.Id
                 && r.Subsession.TrackId == lookupWeek.TrackId && r.CarId == carId && r.BestLapSeconds > 0)
             .GroupBy(r => r.CustId).Select(g => new { CustId = g.Key, BestLap = g.Min(r => r.BestLapSeconds) })

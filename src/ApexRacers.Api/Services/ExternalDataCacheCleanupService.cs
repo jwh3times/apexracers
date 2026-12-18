@@ -36,6 +36,28 @@ public class ExternalDataCacheCleanupService(IServiceScopeFactory scopeFactory, 
         return removed;
     }
 
+    /// <summary>
+    /// Reconciles Field Exclusions with the journal and records the outcome in
+    /// <paramref name="guard"/>, which keeps Real Field output closed until a pass succeeds (#637).
+    /// Any failure counts as not reconciled, so a pass that can't confirm the exclusions closes the
+    /// output again rather than leaving it open on a stale answer.
+    /// </summary>
+    public static async Task<FieldExclusionReconciliation> ReconcileFieldExclusionsAsync(AppDbContext db,
+        IFieldExclusionJournal journal, FieldExclusionGuard guard, TimeProvider clock, CancellationToken ct)
+    {
+        FieldExclusionReconciliation outcome;
+        try
+        {
+            outcome = await new FieldExclusionStore(db, clock, journal).ReconcileAsync(ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            outcome = FieldExclusionReconciliation.Failed;
+        }
+        guard.Record(outcome.Reconciled);
+        return outcome;
+    }
+
     /// <summary>Deletes cache rows that expired more than <paramref name="grace"/> ago; returns the count removed.</summary>
     public static async Task<int> PurgeExpiredAsync(
         AppDbContext db, DateTimeOffset now, TimeSpan grace, CancellationToken ct)
@@ -61,6 +83,15 @@ public class ExternalDataCacheCleanupService(IServiceScopeFactory scopeFactory, 
             {
                 using var scope = scopeFactory.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                // First, so the startup pass opens Real Field output as soon as it can, whatever
+                // later steps do.
+                var exclusions = await ReconcileFieldExclusionsAsync(db, scope.ServiceProvider.GetRequiredService<IFieldExclusionJournal>(),
+                    scope.ServiceProvider.GetRequiredService<FieldExclusionGuard>(), TimeProvider.System, stoppingToken);
+                if (!exclusions.Reconciled)
+                    logger.LogWarning("Field Exclusions are not reconciled with the journal; Real Field output stays closed.");
+                else if (exclusions.Reapplied > 0 || exclusions.Journaled > 0)
+                    logger.LogInformation("Reconciled Field Exclusions: reapplied {Reapplied} from the journal, journaled {Journaled}.",
+                        exclusions.Reapplied, exclusions.Journaled);
                 // A quarantined or unclassified payload cannot establish a continuing purpose.
                 // Erasure does not relabel it or renew its original acquisition/expiry clocks.
                 await PurgeUnclassifiedAsync(db, stoppingToken);

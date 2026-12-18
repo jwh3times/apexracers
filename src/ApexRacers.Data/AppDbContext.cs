@@ -8,11 +8,30 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ApexRacers.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options, IRacingDataScope? dataScope = null)
+public class AppDbContext(DbContextOptions<AppDbContext> options, IRacingDataScope? dataScope = null,
+    FieldExclusionGuard? fieldExclusionGuard = null)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
     private readonly IRacingDataScope _dataScope = dataScope ?? new();
     public DataProvenance Provenance => _dataScope.Provenance;
+
+    /// <summary>
+    /// Whether Real Field reads may run: false in the API until it has reconciled Field Exclusions
+    /// with the journal (#637). Hosts that serve no Field output (ingestion, the Seeder) have no guard.
+    /// </summary>
+    public bool FieldExclusionsCurrent => fieldExclusionGuard?.Current ?? true;
+
+    /// <summary>
+    /// Every Real Field reader calls this before reading race results, so a restored database whose
+    /// exclusions aren't reconciled yet answers 503 instead of a Field that may hold an excluded
+    /// Driver. The race-results query filter backs it up for a reader that doesn't call it.
+    /// </summary>
+    /// <exception cref="FieldExclusionUnavailableException">Real provenance, not reconciled.</exception>
+    public void EnsureFieldExclusionsCurrent()
+    {
+        if (Provenance == DataProvenance.Real && !FieldExclusionsCurrent)
+            throw new FieldExclusionUnavailableException(FieldExclusionUnavailableException.ReadRefused);
+    }
 
     /// <summary>The request's authenticated User, for the Field Exclusion exception in the
     /// race-results query filter; see <see cref="IRacingDataScope.RequestUserId"/>.</summary>
@@ -167,11 +186,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IRacingDataSco
         // here: an excluded Driver's Real rows are dropped on read, except in their own request when
         // they are a Verified User with Personal Analytics Consent, who is still measured in their own
         // Field. Demo Drivers are synthetic, so a Customer ID that happens to match one never hides it.
+        // Until this process has reconciled exclusions with the journal (#637), a restored database may
+        // lack one, so no Real row is read at all: readers call EnsureFieldExclusionsCurrent first, and
+        // this backs up any that doesn't.
         // A new reader of race results must not IgnoreQueryFilters; add it to FieldExclusionTests.
         modelBuilder.Entity<SubsessionResult>().HasQueryFilter(r =>
             Provenance != DataProvenance.Unknown && r.Provenance == Provenance && EvidenceCopyMarkers.Any(c => c.Id == r.EvidenceCopyId
                 && c.Provenance == Provenance && c.UnavailableAt == null && c.VerifiedRemovedAt == null
                 && EvidencePurposes.Any(p => p.Id == c.PurposeId && p.Provenance == Provenance && p.Kind >= EvidencePurposeKind.SyntheticPreview && p.Kind <= EvidencePurposeKind.Sharing && p.Generation == c.Generation && p.OriginalEndedAt == null))
+            && (Provenance != DataProvenance.Real || FieldExclusionsCurrent)
             && (Provenance != DataProvenance.Real
                 || !FieldExclusions.Any(e => e.CustomerId == r.CustId && e.LiftedAt == null)
                 || DriverAuthorizationGrants.Any(g => g.UserId == RequestUserId && g.CustomerId == r.CustId && g.Provenance == Provenance

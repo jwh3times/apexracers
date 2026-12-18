@@ -100,6 +100,7 @@ public class SeriesService(AppDbContext db)
         // Counting distinct columns inside a grouped projection is the kind of shape that
         // translates on one provider and not another; this one is unambiguous, and the row count is
         // a single week's official results per active series.
+        if (currentWeekIds.Count != 0) db.EnsureFieldExclusionsCurrent();
         var entrants = currentWeekIds.Count == 0
             ? []
             : await db.SubsessionResults

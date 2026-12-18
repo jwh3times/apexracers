@@ -19,8 +19,62 @@ public sealed record IndependentJournalSettings(byte[] NameHmac, byte[] PayloadA
 /// rather than identifiers; payloads are encrypted. Reads fail closed: anything missing,
 /// unreadable or inconsistent reports unavailable, never an empty, permissive state.
 /// </summary>
-public sealed class BlobDriverJournal : IDriverEnforcementJournal, IPublicationHistoryAuthority
+public sealed class BlobDriverJournal : IDriverEnforcementJournal, IPublicationHistoryAuthority, IFieldExclusionJournal
 {
+    // ---- Field Exclusions ----
+
+    /// <summary>Every apply no lift has ended. A record under the wrong name, a lift with no apply of
+    /// the same Driver, or anything unreadable makes the whole state unavailable.</summary>
+    public async Task<FieldExclusionJournalState> ReadFieldExclusionsAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            await EnsureTrustedAsync(ct);
+            var records = new List<FieldExclusionRecord>();
+            await foreach (var item in enforcement.GetBlobsAsync(BlobTraits.None, BlobStates.None, FieldExclusionsPrefix, ct))
+            {
+                var record = await OpenAsync<FieldExclusionRecord>(enforcement, item.Name, ct);
+                if (item.Name != FieldExclusionName(record)) return FieldExclusionJournalState.Unavailable;
+                records.Add(record);
+            }
+            return FieldExclusionJournalState.Fold(records);
+        }
+        catch (Exception e) when (IsFailure(e, ct))
+        {
+            return FieldExclusionJournalState.Unavailable;
+        }
+    }
+
+    /// <summary>Claims the operation ID, then records it under its Driver, as an intent is. A lift is
+    /// written only when the apply it names is already recorded for the same Driver, so a bad lift
+    /// can never leave write-once records that make the journal unreadable.</summary>
+    public Task<FieldExclusionRecord> AppendFieldExclusionAsync(FieldExclusionRecord record, CancellationToken ct = default) =>
+        GuardedWriteAsync(async () =>
+        {
+            if (!record.WellFormed) throw new InvalidOperationException("The Field Exclusion record is malformed.");
+            if (record.Kind == FieldExclusionRecordKind.Lift)
+            {
+                FieldExclusionRecord lifted;
+                try
+                {
+                    lifted = await OpenAsync<FieldExclusionRecord>(enforcement,
+                        FieldExclusionName(record.CustomerId, record.LiftsOperationId!.Value), ct);
+                }
+                catch (RequestFailedException missing) when (missing.Status == 404)
+                {
+                    throw new InvalidOperationException("A lift must name an applied exclusion of the same Driver.");
+                }
+                if (lifted.Kind != FieldExclusionRecordKind.Apply || lifted.CustomerId != record.CustomerId
+                    || lifted.OperationId != record.LiftsOperationId)
+                    throw new InvalidOperationException("A lift must name an applied exclusion of the same Driver.");
+            }
+            var claimed = await CreateOnceAsync(enforcement, FieldOperationName(record.OperationId), record, ct);
+            if (!claimed.SameOperation(record)
+                || !(await CreateOnceAsync(enforcement, FieldExclusionName(claimed), claimed, ct)).SameOperation(claimed))
+                throw new InvalidOperationException("Field Exclusion operation identity conflict.");
+            return claimed;
+        }, FieldExclusionsUnavailable, ct);
+
     private const int ReservationAttempts = 16;
     private const string GenesisName = "genesis";
 
@@ -297,6 +351,7 @@ public sealed class BlobDriverJournal : IDriverEnforcementJournal, IPublicationH
 
     private static Exception EnforcementUnavailable() => new InvalidOperationException("Driver enforcement is unavailable.");
     private static Exception HistoryUnavailable() => new EvidenceCopyUnavailableException();
+    private static Exception FieldExclusionsUnavailable() => new InvalidOperationException("The Field Exclusion journal is unavailable.");
 
     /// <summary>Runs a write after the trust anchor checks out. A deliberate refusal passes through;
     /// every other failure except cancellation becomes <paramref name="unavailable"/>, so a
@@ -364,6 +419,12 @@ public sealed class BlobDriverJournal : IDriverEnforcementJournal, IPublicationH
     private string ReconciledScopePrefix(DriverScope scope) => $"reconciled/{UserSegment(scope.UserId)}/{ScopeSegment(scope)}/";
     private string ReconciledName(DriverLifecycleIntent intent, long revision) =>
         $"{ReconciledScopePrefix(intent.Scope)}{OperationSegment(intent.OperationId)}/{revision:D19}";
+    private const string FieldExclusionsPrefix = "field-exclusions/";
+    private string FieldOperationName(Guid operationId) => $"field-operations/{codec.Segment("field-operation", operationId.ToString("N"))}";
+    private string FieldExclusionName(long customerId, Guid operationId) =>
+        $"{FieldExclusionsPrefix}{codec.Segment("field-customer", customerId.ToString(System.Globalization.CultureInfo.InvariantCulture))}/"
+        + codec.Segment("field-operation", operationId.ToString("N"));
+    private string FieldExclusionName(FieldExclusionRecord record) => FieldExclusionName(record.CustomerId, record.OperationId);
     private static string ReleaseName(long sequence) => $"releases/{sequence:D19}";
     private string ReleaseEventName(string kind, Guid releaseId) => $"{kind}/{codec.Segment("release", releaseId.ToString("N"))}";
 }
