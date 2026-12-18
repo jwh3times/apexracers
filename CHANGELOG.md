@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.5.7] - 2026-12-18
+
+### Changed
+
+- chore: Bump `OpenTelemetry.Instrumentation.AspNetCore` and `OpenTelemetry.Instrumentation.Http` (#707)
+
 ## [16.5.6] - 2026-12-18
 
 ### Changed
@@ -3279,7 +3285,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.5.6...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.5.7...HEAD
+[16.5.7]: https://github.com/jwh3times/apexracers/compare/v16.5.6...v16.5.7
 [16.5.6]: https://github.com/jwh3times/apexracers/compare/v16.5.5...v16.5.6
 [16.5.5]: https://github.com/jwh3times/apexracers/compare/v16.5.4...v16.5.5
 [16.5.4]: https://github.com/jwh3times/apexracers/compare/v16.5.3...v16.5.4
