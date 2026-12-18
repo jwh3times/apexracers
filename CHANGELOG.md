@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.5.5] - 2026-12-18
+
+### Changed
+
+- chore: Bump the `nuget-minor-patch` group with 1 update (#704)
+
 ## [16.5.4] - 2026-12-18
 
 ### Changed
@@ -3267,7 +3273,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.5.4...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.5.5...HEAD
+[16.5.5]: https://github.com/jwh3times/apexracers/compare/v16.5.4...v16.5.5
 [16.5.4]: https://github.com/jwh3times/apexracers/compare/v16.5.3...v16.5.4
 [16.5.3]: https://github.com/jwh3times/apexracers/compare/v16.5.2...v16.5.3
 [16.5.2]: https://github.com/jwh3times/apexracers/compare/v16.5.1...v16.5.2
