@@ -93,7 +93,16 @@ the stored readings that counted that Driver. It also appends each active exclus
 lacks (one applied before #637 shipped). The process's `FieldExclusionGuard` records each pass's
 outcome. Until a pass succeeds, every Real Field reader refuses with 503 through
 `AppDbContext.EnsureFieldExclusionsCurrent`, and the race-results query filter reads no Real row.
-A pass that fails closes Field output again. Demo Fields are synthetic and are never closed.
+A pass that fails closes Field output again, and the reconciliation alone is then retried every
+minute until it succeeds; the rest of the cleanup pass keeps its thirty-minute cadence. Demo Fields
+are synthetic and are never closed. A host with no journal configured therefore never opens Real
+Field output.
+
+An append whose response is lost may still have landed. The Admin is told the exclusion isn't in
+force yet. The next pass then finds it in the journal and puts it in the database with no Admin
+and a fixed note, as it would after a restore. A retry before that pass journals a second apply
+for the same Customer ID, so a lift has to end every active apply of a Driver, or the next pass
+puts the exclusion back.
 
 ## Uncertain writes
 

@@ -84,7 +84,7 @@ public sealed class FieldExclusionGuard
 public sealed class FieldExclusionUnavailableException(string message) : Exception(message)
 {
     public const string ApplyRefused =
-        "Field Exclusion is unavailable: the journal can't record it, so nothing was applied. Retry later.";
+        "Field Exclusion is unavailable: the journal couldn't confirm it, so it isn't in force yet. Retry later.";
     public const string ReadRefused =
         "Field statistics are unavailable until Field Exclusions are reconciled. Retry later.";
 }

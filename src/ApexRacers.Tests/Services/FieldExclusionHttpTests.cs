@@ -82,6 +82,38 @@ public sealed class FieldExclusionHttpTests(PostgreSqlFixture postgres)
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
+    /// <summary>
+    /// The actual API process holds Real Field output closed until it has reconciled Field
+    /// Exclusions with the journal. It has none here, so its startup pass can't, and the Real Series
+    /// list, whose counts come from Fields, is refused, uncacheably, rather than counting a Driver a
+    /// restore may have put back. This is the process's own context and guard, not a test's.
+    /// </summary>
+    [Fact]
+    public async Task With_no_journal_to_reconcile_against_the_API_refuses_the_Real_Series_list()
+    {
+        await using var host = await OrdinaryApiHost.StartAsync(postgres, "field-exclusion-guard", Ct);
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3);
+        await using (var db = new AppDbContext(host.Options))
+        {
+            var live = await db.FeatureFlags.SingleAsync(f => f.Key == "iracing-live", Ct);
+            live.IsEnabled = true;
+            live.MinimumRole = "Standard";
+            db.Series.Add(new Series { Id = 1, Name = "Synthetic Series" });
+            db.Seasons.Add(new Season { Id = 10, SeriesId = 1, Year = 2026, Quarter = 4, Active = true });
+            db.Tracks.Add(new Track { Id = 101, Name = "Synthetic venue", ConfigName = "Full" });
+            db.Weeks.Add(new Week { Id = Guid.NewGuid(), SeasonId = 10, RaceWeekIndex = 0, TrackId = 101, StartDate = start,
+                EndTime = new DateTimeOffset(start.AddDays(7).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        using var refused = await host.Client.GetAsync("/api/series", Ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+        Assert.True(refused.Headers.CacheControl?.NoStore);
+        var problem = (await refused.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>(Ct))!;
+        Assert.Equal(FieldExclusionUnavailableException.ReadRefused, problem.Detail);
+    }
+
     private async Task<AuthResultDto> SignInAsync(OrdinaryApiHost host, string email)
     {
         using var response = await host.LoginAsync(email, Password, null, Ct);

@@ -14,7 +14,7 @@ namespace ApexRacers.Data;
 public sealed class FieldExclusionStore(AppDbContext db, TimeProvider clock, IFieldExclusionJournal journal)
 {
     /// <summary>The note on an exclusion put back from the journal, which keeps no note or Admin.</summary>
-    public const string ReappliedNote = "Reapplied from the journal after a database restore.";
+    public const string ReappliedNote = "Reapplied from the journal: the database didn't hold it (a restore, or an apply whose database write failed).";
 
     /// <summary>
     /// Applies an exclusion for <paramref name="customerId"/>. When one is already active this
@@ -76,7 +76,7 @@ public sealed class FieldExclusionStore(AppDbContext db, TimeProvider clock, IFi
     public async Task<FieldExclusionReconciliation> ReconcileAsync(CancellationToken ct = default)
     {
         var journaled = await journal.ReadFieldExclusionsAsync(ct);
-        if (!journaled.Available) return FieldExclusionReconciliation.Failed;
+        if (!journaled.Available) return FieldExclusionReconciliation.Failed(nameof(FieldExclusionUnavailableException));
         var copies = new EvidenceCopyLifecycle(db, clock);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
@@ -119,7 +119,7 @@ public sealed class FieldExclusionStore(AppDbContext db, TimeProvider clock, IFi
         catch (FieldExclusionUnavailableException)
         {
             db.ChangeTracker.Clear();
-            return FieldExclusionReconciliation.Failed;
+            return FieldExclusionReconciliation.Failed(nameof(FieldExclusionUnavailableException));
         }
         catch
         {
@@ -142,8 +142,11 @@ public sealed class FieldExclusionStore(AppDbContext db, TimeProvider clock, IFi
 }
 
 /// <summary>The outcome of one reconciliation pass: whether the database and the journal agree, how
-/// many exclusions were put back into the database, and how many were newly written to the journal.</summary>
+/// many exclusions were put back into the database, and how many were newly written to the journal.
+/// A pass that failed names the type of what stopped it, for the log.</summary>
 public sealed record FieldExclusionReconciliation(bool Reconciled, int Reapplied, int Journaled)
 {
-    public static FieldExclusionReconciliation Failed { get; } = new(false, 0, 0);
+    public string? FailureType { get; init; }
+
+    public static FieldExclusionReconciliation Failed(string failureType) => new(false, 0, 0) { FailureType = failureType };
 }

@@ -21,7 +21,7 @@ public abstract class IndependentAuthorityContract
     private static readonly DateTimeOffset Loss = DriverAuthorizationPolicy.DurableTime(new(2026, 11, 6, 12, 0, 0, TimeSpan.Zero));
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>A fresh, genesis-anchored authority implementing both interfaces.</summary>
+    /// <summary>A fresh, genesis-anchored authority implementing all three interfaces.</summary>
     protected abstract Task<IAuthority> CreateAsync();
 
     public interface IAuthority : IDriverEnforcementJournal, IPublicationHistoryAuthority, IFieldExclusionJournal;

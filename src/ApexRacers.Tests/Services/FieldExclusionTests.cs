@@ -92,7 +92,8 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
     /// The restore guard (#637): until this process has reconciled Field Exclusions with the journal,
     /// every Real Field reader refuses with <see cref="FieldExclusionUnavailableException"/> (503), and
     /// the race-results query filter yields no Real row for a reader that doesn't ask. Demo Fields are
-    /// synthetic and stay open. The same readers as <see cref="Every_Field_reader_leaves_an_excluded_Driver_out"/>.
+    /// synthetic and stay open. The readers of <see cref="Every_Field_reader_leaves_an_excluded_Driver_out"/>,
+    /// plus the Rival comparison, which refuses before it fetches either side.
     /// </summary>
     [Fact]
     public async Task Every_Field_reader_refuses_a_Real_Field_until_Field_Exclusions_are_reconciled()
@@ -111,6 +112,8 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
                 () => new SeriesService(db).GetActiveSeriesAsync(Ct),
                 () => new RivalService(db, new MappingEvidenceCache(db, null)).SuggestionsAsync(seed.UserId, Subject, Ct),
                 () => new SubsessionDetailService(db).GetAsync(FieldSubsession, Ct),
+                () => new RivalComparisonService(new DriverStatsService(new CachedIRacingClient(db, null)), db)
+                    .CompareAsync(Subject, Excluded, Ct),
             ];
             foreach (var read in readers)
                 Assert.Equal(FieldExclusionUnavailableException.ReadRefused,
@@ -371,8 +374,8 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
         gates.SetFault(fault);
 
         await using (var db = Open(options, DataProvenance.Real, null))
-            Assert.Equal(FieldExclusionReconciliation.Failed, await ExternalDataCacheCleanupService.ReconcileFieldExclusionsAsync(
-                db, journal, guard, TimeProvider.System, Ct));
+            Assert.Equal((false, 0, 0, nameof(FieldExclusionUnavailableException)), Shape(
+                await ExternalDataCacheCleanupService.ReconcileFieldExclusionsAsync(db, journal, guard, TimeProvider.System, Ct)));
 
         Assert.False(guard.Current);
         gates.ClearFault(fault);
@@ -380,6 +383,42 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
             Assert.Equal([Excluded], await db.FieldExclusions.Select(e => e.CustomerId).ToListAsync(Ct));
         Assert.Equal([OtherExcluded], (await journal.ReadFieldExclusionsAsync(Ct)).Active.Select(r => r.CustomerId));
     }
+
+    /// <summary>A pass the database stops, not the journal, also closes Real Field output, and names
+    /// the database's failure rather than blaming the journal.</summary>
+    [Fact]
+    public async Task A_reconciliation_the_database_stops_closes_Real_Field_output_and_names_the_failure()
+    {
+        var options = await fixture.CreateOptionsAsync(Ct);
+        var journal = await JournalAsync();
+        var guard = new FieldExclusionGuard();
+        guard.Record(true);
+        await using (var drop = new AppDbContext(options))
+            await drop.Database.EnsureDeletedAsync(Ct);
+
+        await using var db = Open(options, DataProvenance.Real, null);
+        var outcome = await ExternalDataCacheCleanupService.ReconcileFieldExclusionsAsync(db, journal, guard, TimeProvider.System, Ct);
+
+        Assert.Equal((false, 0, 0), (outcome.Reconciled, outcome.Reapplied, outcome.Journaled));
+        Assert.Equal(nameof(Npgsql.PostgresException), outcome.FailureType);
+        Assert.False(guard.Current);
+    }
+
+    /// <summary>While unreconciled, only the reconciliation is retried, every minute; the full
+    /// thirty-minute pass is never brought forward or pushed back.</summary>
+    [Theory]
+    [InlineData(true, 30, 30)]
+    [InlineData(false, 30, 1)]
+    [InlineData(false, 0.5, 0.5)]
+    [InlineData(true, 0, 0)]
+    [InlineData(false, -2, 0)]
+    public void Unreconciled_Field_Exclusions_are_retried_every_minute_until_the_next_full_pass(
+        bool reconciled, double untilFullPassMinutes, double expectedMinutes) =>
+        Assert.Equal(TimeSpan.FromMinutes(expectedMinutes),
+            ExternalDataCacheCleanupService.NextWake(reconciled, TimeSpan.FromMinutes(untilFullPassMinutes)));
+
+    private static (bool, int, int, string?) Shape(FieldExclusionReconciliation outcome) =>
+        (outcome.Reconciled, outcome.Reapplied, outcome.Journaled, outcome.FailureType);
 
     [Fact]
     public async Task With_no_journal_an_apply_is_refused_and_records_nothing()

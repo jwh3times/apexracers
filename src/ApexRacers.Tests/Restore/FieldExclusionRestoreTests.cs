@@ -108,7 +108,7 @@ public sealed class FieldExclusionRestoreTests(PostgreSqlFixture postgres)
             await snapshot.RecordAsync("field-exclusion-restore", new
             {
                 ExclusionAfterSnapshot = true,
-                FieldOutputBeforeReconciliation = 503,
+                FieldOutputBeforeReconciliation = nameof(FieldExclusionUnavailableException),
                 ReconciliationReapplied = 1,
                 SecondReconciliationChanged = 0,
                 Topology = "current-model primary, pg_dump/psql physical restore, Field Exclusion journal in a separate database excluded from the snapshot",

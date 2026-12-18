@@ -13,15 +13,8 @@ internal sealed class PersistedSyntheticJournal(string connectionString, Lifecyc
     public static async Task<PersistedSyntheticJournal> CreateAsync(Helpers.PostgreSqlFixture fixture,
         LifecycleGates gates, CancellationToken ct)
     {
-        var name = "apexracers_lifecycle_journal_" + Guid.NewGuid().ToString("N");
-        await using (var connection = new NpgsqlConnection(fixture.Container.GetConnectionString()))
-        {
-            await connection.OpenAsync(ct);
-            await using var command = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", connection);
-            await command.ExecuteNonQueryAsync(ct);
-        }
-        var journal = new PersistedSyntheticJournal(new NpgsqlConnectionStringBuilder(fixture.Container.GetConnectionString())
-            { Database = name, Host = "127.0.0.1" }.ConnectionString, gates);
+        var journal = new PersistedSyntheticJournal(
+            await LifecycleTopology.CreateDatabaseAsync(fixture, "apexracers_lifecycle_journal_", ct), gates);
         await journal.InitializeAsync(ct);
         return journal;
     }
