@@ -19,10 +19,11 @@ public sealed record FieldExclusionRecord(Guid OperationId, long CustomerId, Fie
     public bool SameOperation(FieldExclusionRecord other) => OperationId == other.OperationId
         && CustomerId == other.CustomerId && Kind == other.Kind && LiftsOperationId == other.LiftsOperationId;
 
-    /// <summary>An apply names nothing to lift; a lift names the apply it ends.</summary>
+    /// <summary>An apply names nothing to lift; a lift names the apply it ends. Whether that apply is
+    /// recorded, for the same Driver, is checked against the journal: on append, and in the fold.</summary>
     public bool WellFormed => CustomerId > 0 && OperationId != Guid.Empty
         && (Kind == FieldExclusionRecordKind.Apply ? LiftsOperationId is null
-            : Kind == FieldExclusionRecordKind.Lift && LiftsOperationId is { } lifted && lifted != Guid.Empty && lifted != OperationId);
+            : Kind == FieldExclusionRecordKind.Lift && LiftsOperationId is not null);
 }
 
 /// <summary>The applies no lift has ended, or unavailable when the journal couldn't be read whole.</summary>

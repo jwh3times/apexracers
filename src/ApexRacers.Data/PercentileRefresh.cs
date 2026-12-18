@@ -102,6 +102,8 @@ public sealed class PercentileRefresh(AppDbContext db, TimeProvider clock, IDriv
         var cars = requestedCars.Distinct().ToArray();
         if (selection is null || seriesId is <= 0 || users.Any(id => id == Guid.Empty)
             || weekIds.Any(id => id == Guid.Empty) || cars.Any(id => id <= 0)) throw new ArgumentException("A valid history batch is required.");
+        // Demo only, so no Real Field is read here and the Field Exclusion guard (#637) doesn't
+        // apply; a Real refresh must call AppDbContext.EnsureFieldExclusionsCurrent before it reads.
         if (db.Provenance != DataProvenance.Demo) throw new EvidenceCopyUnavailableException();
         if (!discover && (users.Length == 0 || weekIds.Length == 0 || cars.Length == 0))
             return new(new([], 0, new(0, 0, 0, wall.Elapsed.TotalMilliseconds)));
@@ -158,7 +160,6 @@ public sealed class PercentileRefresh(AppDbContext db, TimeProvider clock, IDriv
         int[] cars, WeekInput[] weeks, Dictionary<Guid, RaceWeekWindow> windows, CancellationToken ct)
     {
         if (weekIds.Length == 0 || cars.Length == 0) return new([], []);
-        db.EnsureFieldExclusionsCurrent();
         var query = db.SubsessionResults.AsNoTracking().Where(r => r.Subsession.WeekId != null
             && weekIds.Contains(r.Subsession.WeekId.Value) && cars.Contains(r.CarId) && r.BestLapSeconds > 0
             && r.Subsession.TrackId == r.Subsession.Week!.TrackId);
@@ -345,7 +346,6 @@ public sealed class PercentileRefresh(AppDbContext db, TimeProvider clock, IDriv
         int? seriesId, WeekInput[] weeks, Dictionary<Guid, RaceWeekWindow> windows, CancellationToken ct)
     {
         var ids = weeks.Select(w => w.Id).ToArray();
-        db.EnsureFieldExclusionsCurrent();
         var field = db.SubsessionResults.AsNoTracking().Where(r => r.Subsession.WeekId != null
             && ids.Contains(r.Subsession.WeekId.Value) && r.BestLapSeconds > 0 && r.Subsession.TrackId == r.Subsession.Week!.TrackId);
         if (owner is not null) field = field.Where(r => r.Subsession.OfficialSession);
