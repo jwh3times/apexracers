@@ -173,6 +173,14 @@ Field, are kept as iRacing gives them. If the Driver later becomes a User with a
 consented link to that Driver, they are still measured in their own Field. Synthetic Demo Fields are
 never affected. An exclusion cannot be lifted yet.
 
+Each exclusion is written to an independent write-once journal before it takes effect, so restoring
+the database from a backup cannot undo it. If the journal cannot confirm an exclusion, the Admin is
+told it is not in force yet and nothing is recorded. When the application starts, and every half
+hour after that, it checks the database against the journal and puts back any exclusion a restore
+removed, with its original dates. Until that check has succeeded, Field statistics built from
+iRacing results are unavailable rather than possibly counting an excluded Driver, and a failed
+check is retried every minute.
+
 The application uses local account authentication with JWT access tokens and rotating
 refresh tokens. Users have one role at a time: `Standard`, `Beta`, `Alpha`, or `Admin`.
 Non-Admin users can choose Standard, Beta, or Alpha in Settings. Beta and Alpha are self-selected

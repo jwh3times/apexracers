@@ -19,6 +19,7 @@ public class SubsessionDetailService(AppDbContext db)
 {
     public async Task<SubsessionDetailDto> GetAsync(int subsessionId, CancellationToken ct)
     {
+        db.EnsureFieldExclusionsCurrent();
         var sub = await db.Subsessions
             .Include(s => s.Track)
             .FirstOrDefaultAsync(s => s.Id == subsessionId, ct)

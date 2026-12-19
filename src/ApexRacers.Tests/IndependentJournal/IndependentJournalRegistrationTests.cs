@@ -36,6 +36,7 @@ public sealed class IndependentJournalRegistrationTests
         Assert.Equal(IndependentJournalState.Configured, binding.State);
         var journal = Assert.IsType<BlobDriverJournal>(provider.GetRequiredService<IDriverEnforcementJournal>());
         Assert.Same(journal, provider.GetRequiredService<IPublicationHistoryAuthority>());
+        Assert.Same(journal, provider.GetRequiredService<IFieldExclusionJournal>());
         Assert.Equal(Guid.Parse("6f1d2c3b-4a59-4e6f-8a7b-9c0d1e2f3a4b"), binding.Options!.Settings.TrustedEpoch);
         Assert.False(binding.Options.Settings.WriteGenesisWhenEmpty);
     }
@@ -132,6 +133,7 @@ public sealed class IndependentJournalRegistrationTests
     {
         Assert.IsType<UnavailableDriverEnforcementJournal>(provider.GetRequiredService<IDriverEnforcementJournal>());
         Assert.IsType<UnavailablePublicationHistory>(provider.GetRequiredService<IPublicationHistoryAuthority>());
+        Assert.IsType<UnavailableFieldExclusionJournal>(provider.GetRequiredService<IFieldExclusionJournal>());
     }
 
     private static (ServiceProvider Provider, IndependentJournalBinding Binding) Build(Dictionary<string, string?> values)

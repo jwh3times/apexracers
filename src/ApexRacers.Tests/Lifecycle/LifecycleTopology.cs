@@ -263,7 +263,7 @@ internal sealed class LifecycleTopology(
         }
     }
 
-    private static async Task<string> CreateDatabaseAsync(PostgreSqlFixture fixture, string prefix, CancellationToken ct)
+    internal static async Task<string> CreateDatabaseAsync(PostgreSqlFixture fixture, string prefix, CancellationToken ct)
     {
         using var createProbe = FixtureCostProbe.Begin("database.create");
         var name = prefix + Guid.NewGuid().ToString("N");

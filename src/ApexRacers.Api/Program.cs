@@ -337,6 +337,8 @@ builder.Services.AddHostedService<SignInThrottleCleanupService>();
 builder.Services.AddScoped<AccountDeletionService>();
 builder.Services.AddScoped<AccountDeletionCleanup>();
 builder.Services.AddScoped<FieldExclusionService>();
+// Closed until the cleanup service's first pass reconciles Field Exclusions with the journal (#637).
+builder.Services.AddSingleton<FieldExclusionGuard>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AdminSeedService>();
 

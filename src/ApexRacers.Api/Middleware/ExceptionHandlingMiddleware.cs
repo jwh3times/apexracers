@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ApexRacers.Api.Dtos;
 using ApexRacers.Api.Services;
+using ApexRacers.Core;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ApexRacers.Api.Middleware;
@@ -95,6 +96,8 @@ public class ExceptionHandlingMiddleware(
 
             context.Response.StatusCode = statusCode;
             context.Response.ContentType = "application/problem+json";
+            // A refusal to write or read while the journal can't confirm it (#637) is never cached.
+            if (ex is FieldExclusionUnavailableException) context.Response.Headers.CacheControl = "no-store";
             await context.Response.WriteAsync(
                 JsonSerializer.Serialize(problem, JsonOptions), context.RequestAborted);
         }

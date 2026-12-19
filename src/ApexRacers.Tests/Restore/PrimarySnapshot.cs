@@ -45,7 +45,7 @@ internal sealed record PrimarySnapshot(string Path, string Sha256, string Databa
     {
         var db = new NpgsqlConnectionStringBuilder(connection);
         if (db.Host is not ("127.0.0.1" or "localhost") || db.Database is not { } name
-            || !new[] { "apexracers_restore_legacy_", "apexracers_lifecycle_primary_", "apexracers_reference_primary_" }.Any(p => name.StartsWith(p, StringComparison.Ordinal)))
+            || !new[] { "apexracers_restore_legacy_", "apexracers_lifecycle_primary_", "apexracers_reference_primary_", "apexracers_exclusion_primary_" }.Any(p => name.StartsWith(p, StringComparison.Ordinal)))
             throw new InvalidOperationException("A unique disposable primary restore database is required.");
         return db;
     }

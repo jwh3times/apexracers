@@ -18,7 +18,8 @@ rows remain preserved and excluded, and the Seeder compatibility writer is remov
 Both families participate in physical cleanup, source invalidation and acquisition-transition
 inventory. A Field Exclusion (#636) is a source-invalidation trigger with no writer of its own:
 applying one invalidates, under the lifecycle lock `370`, every copy derived from a Real Field that
-holds the Driver, while the official copies stay. The evidence below retains its original #371 scope; controlled coherent/protected reader evidence is documented in the
+holds the Driver, while the official copies stay. Reconciliation with the independent journal
+(#637) does the same, under the same lock, for each exclusion it puts back after a restore. The evidence below retains its original #371 scope; controlled coherent/protected reader evidence is documented in the
 [reader contract](percentile-history-readers.md), separately from this historical #371 evidence.
 
 ## Physical copies and participating writers

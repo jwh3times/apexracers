@@ -23,6 +23,11 @@ public class ExceptionStatusMapperTests
         Assert.Equal(503, ExceptionStatusMapper.MapStatusCode(new IRacingNotConfiguredException()));
 
     [Fact]
+    public void FieldExclusionUnavailable_MapsTo503() =>
+        Assert.Equal(503, ExceptionStatusMapper.MapStatusCode(
+            new ApexRacers.Core.FieldExclusionUnavailableException(ApexRacers.Core.FieldExclusionUnavailableException.ReadRefused)));
+
+    [Fact]
     public void ArgumentException_MapsTo400() =>
         Assert.Equal(400, ExceptionStatusMapper.MapStatusCode(new ArgumentException("bad")));
 

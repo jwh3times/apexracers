@@ -14,6 +14,8 @@ public class RivalComparisonService(DriverStatsService stats, AppDbContext db)
     public async Task<DriverComparisonDto> CompareAsync(
         long subjectDriverCustId, long rivalCustId, CancellationToken ct = default)
     {
+        // Before either side is fetched, so an unreconciled Real Field costs no upstream read.
+        db.EnsureFieldExclusionsCurrent();
         var you = await stats.GetComparisonSideAsync(subjectDriverCustId, ct);
         var rival = await stats.GetComparisonSideAsync(rivalCustId, ct);
         var shared = await BuildSharedAsync(subjectDriverCustId, rivalCustId, ct);

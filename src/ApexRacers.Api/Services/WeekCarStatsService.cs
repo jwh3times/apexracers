@@ -96,6 +96,7 @@ public class WeekCarStatsService(
     private async Task<List<WeekCarDto>> BuildCarStatsAsync(Guid weekDbId, CancellationToken ct)
     {
         // Best lap per driver per car, grouped so each driver contributes once
+        db.EnsureFieldExclusionsCurrent();
         var driverBests = await db.SubsessionResults
             .Where(r => r.Subsession.WeekId == weekDbId && r.BestLapSeconds > 0)
             .GroupBy(r => new { r.CustId, r.CarId, CarName = r.Car.Name, ClassName = r.CarClass.Name })

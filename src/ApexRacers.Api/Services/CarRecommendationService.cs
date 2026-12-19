@@ -50,6 +50,7 @@ public class CarRecommendationService(AppDbContext db, SubjectDriverContext? sub
         var lookupWeek = await db.Weeks.InSeason(seasonId.Value, raceWeekIndex)
             .Select(w => new { w.Id, w.TrackId }).FirstOrDefaultAsync(ct);
         if (lookupWeek is null) return [];
+        db.EnsureFieldExclusionsCurrent();
         var rows = await db.SubsessionResults.Where(r => r.Subsession.WeekId == lookupWeek.Id
                 && r.Subsession.TrackId == lookupWeek.TrackId && r.BestLapSeconds > 0)
             .GroupBy(r => new { r.CarId, r.CustId, CarName = r.Car.Name })

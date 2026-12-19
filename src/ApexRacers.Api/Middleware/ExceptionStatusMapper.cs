@@ -20,6 +20,7 @@ public static class ExceptionStatusMapper
         IRacingNotConfiguredException => StatusCodes.Status503ServiceUnavailable,
         DemoTeardownRequiredException => StatusCodes.Status503ServiceUnavailable,
         EvidenceCopyUnavailableException => StatusCodes.Status503ServiceUnavailable,
+        FieldExclusionUnavailableException => StatusCodes.Status503ServiceUnavailable,
         ArgumentException => StatusCodes.Status400BadRequest,
         InvalidOperationException => StatusCodes.Status400BadRequest,
         KeyNotFoundException => StatusCodes.Status404NotFound,

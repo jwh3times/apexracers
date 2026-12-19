@@ -18,8 +18,9 @@ journal configured.
 
 `IndependentJournal.BlobDriverJournal` (in `ApexRacers.Data`) implements both interfaces. The Driver authority and publication stores apply
 the history checks only when the journal they hold `is IPublicationHistoryAuthority`; a journal-only
-adapter would skip them without error. The registration resolves the same singleton for both
-interfaces.
+adapter would skip them without error. It is also the `IFieldExclusionJournal` (see
+[Field Exclusions](#field-exclusions) below), and the registration resolves the same singleton for
+all three interfaces.
 
 ## Records
 
@@ -32,12 +33,14 @@ permission and is compatible with version-level immutability.
 | enforcement | `operations/{operation}`                    | The operation's claim: the intent it belongs to     |
 | enforcement | `intents/{user}/{scope}/{operation}`         | One `DriverLifecycleIntent` per operation           |
 | enforcement | `reconciled/{user}/{scope}/{operation}/{revision}` | A reconciliation of that operation at that revision |
+| enforcement | `field-operations/{operation}`               | A Field Exclusion operation's claim (#637)          |
+| enforcement | `field-exclusions/{customer}/{operation}`    | One `FieldExclusionRecord`: an apply or a lift      |
 | history     | `genesis`                                    | Epoch and key fingerprints (plaintext JSON)         |
 | history     | `releases/{sequence}`                        | One reservation (`PublicationAccounting` as reserved) |
 | history     | `dispatched/{release}`                       | Dispatch start, bound to release and incarnation    |
 | history     | `terminal/{release}`                         | Checkpoint outcome, bound to release and incarnation |
 
-`{user}`, `{scope}`, `{operation}` and `{release}` are HMAC-SHA256 segments under the *name* key, so no
+`{user}`, `{scope}`, `{operation}`, `{customer}` and `{release}` are HMAC-SHA256 segments under the *name* key, so no
 name carries a User ID, Customer ID or release ID. Payloads are AES-GCM encrypted under a separate
 *payload* key, with the blob name as associated data: a record copied under another name fails
 authentication rather than reading as a different fact. The records must decrypt, not just hash,
@@ -65,6 +68,42 @@ same scenarios against both.
 - **Conservative fold.** A release that has both a dispatch record and a proven-unsent checkpoint
   reads as terminal and possibly sent (`ProvenUnsent = false`). Under write-once retention, a stricter
   rule (making the whole history unavailable) would close publication until the records expired.
+
+## Field Exclusions
+
+[#637](https://github.com/jwh3times/apexracers/issues/637) adds `IFieldExclusionJournal`, which the
+same `BlobDriverJournal` instance implements under the same genesis. A `FieldExclusionRecord` holds
+only what ADR 0010 keeps: the operation ID, Customer ID, kind (apply or lift), request date and
+recorded time. It holds no User, grant, Admin or note, because the record is write-once and
+outlives the exclusion. A lift also names the apply it ends.
+
+- **Append** claims `field-operations/{operation}` first, then writes the record under its Customer
+  ID. A re-append returns the stored record with its first clocks. The same operation ID with another
+  Customer ID or kind is refused.
+- **A lift is checked before it is written.** It must name an apply of the same Customer ID that is
+  already recorded. A lift that named nothing would leave write-once records the read can never
+  fold, which would close Field output until they expired.
+- **Read** folds every record into the active applies. A record under the wrong name, a lift with no
+  matching apply, or anything unreadable makes the whole state unavailable.
+
+`FieldExclusionStore` writes the journal before the database: when the append fails, the Admin
+action is refused with 503 and the database records nothing. Reconciliation runs in the API's first
+cleanup pass at startup and on every pass after it. It compares the two by Customer ID, puts back
+each exclusion the journal holds and the database lacks, with its original dates, and invalidates
+the stored readings that counted that Driver. It also appends each active exclusion the journal
+lacks (one applied before #637 shipped). The process's `FieldExclusionGuard` records each pass's
+outcome. Until a pass succeeds, every Real Field reader refuses with 503 through
+`AppDbContext.EnsureFieldExclusionsCurrent`, and the race-results query filter reads no Real row.
+A pass that fails closes Field output again, and the reconciliation alone is then retried every
+minute until it succeeds; the rest of the cleanup pass keeps its thirty-minute cadence. Demo Fields
+are synthetic and are never closed. A host with no journal configured therefore never opens Real
+Field output.
+
+An append whose response is lost may still have landed. The Admin is told the exclusion isn't in
+force yet. The next pass then finds it in the journal and puts it in the database with no Admin
+and a fixed note, as it would after a restore. A retry before that pass journals a second apply
+for the same Customer ID, so a lift has to end every active apply of a Driver, or the next pass
+puts the exclusion back.
 
 ## Uncertain writes
 
@@ -115,12 +154,12 @@ the settings, never their values. Only a complete, valid set selects the blob ad
 (`DefaultAzureCredential`); there is no connection-string or shared-key path. Only the API host
 registers the journal; ingestion never resolves it.
 
-`INDEPENDENT_JOURNAL_WRITE_GENESIS=true` is a one-time provisioning switch. Startup writes nothing:
-the adapter writes genesis (conditional create) during the first journal read or write made with
-the setting `true`, and only when both containers are completely empty. Ordinary API startup makes
-no journal call, so setting it and restarting the API writes no genesis; provisioning has to make
-that first call itself. Records without a genesis are never re-anchored. The operator removes the
-setting once genesis exists.
+`INDEPENDENT_JOURNAL_WRITE_GENESIS=true` is a one-time provisioning switch. The adapter writes
+genesis (conditional create) during the first journal read or write made with the setting `true`,
+and only when both containers are completely empty. The API's cleanup service reads the Field
+Exclusion journal in its first pass at startup (#637), so with the setting `true` and both
+containers empty, starting or restarting the API writes genesis. Records without a genesis are
+never re-anchored. The operator removes the setting once genesis exists.
 
 No production code constructs `PublicationReleaseStore` yet. When a controlled or Live publication
 path does, it must pass the same trusted epoch.

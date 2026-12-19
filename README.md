@@ -12,7 +12,8 @@ values under a renamed physical column and creates empty authorization tables. S
 before applying it; an old binary/schema is not a supported recovery path. Ordinary startup has no
 usable provider-ownership adapter, selects the independent journal only from complete
 `INDEPENDENT_JOURNAL_*` configuration ([adapter](docs/research/independent-journal-adapter.md)),
-and stored claims do not grant access.
+and stored claims do not grant access. Without that journal (local Compose and CI), Field
+Exclusions can't be applied and Real Field statistics stay unavailable; Demo is unaffected.
 
 The current migration also moves legacy Uploaded Laps to `QuarantinedUploadedLaps`, preserving
 their original rows and dates while blocking older binary readers on the upgraded schema.

@@ -4,6 +4,7 @@ using ApexRacers.Core;
 using ApexRacers.Core.Models;
 using ApexRacers.Data;
 using ApexRacers.Tests.Helpers;
+using ApexRacers.Tests.Lifecycle;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -27,10 +28,10 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
     private static readonly PersonalBestEvidence RaceOnly = PersonalBestEvidence.OfficialRaceLapsOnly;
 
     // The excluded Driver is the fastest in the Field, and the only Driver of Car 2.
-    private const long Excluded = 7777;
+    internal const long Excluded = 7777;
     private const long OtherExcluded = 8888;
-    private const long Subject = 4000;
-    private const int FieldSubsession = 1;
+    internal const long Subject = 4000;
+    internal const int FieldSubsession = 1;
 
     [Fact]
     public async Task Every_Field_reader_leaves_an_excluded_Driver_out()
@@ -85,6 +86,57 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
         // Ingestion doesn't change: the excluded Drivers' results are all still stored.
         Assert.Equal(3, await db.SubsessionResults.IgnoreQueryFilters()
             .CountAsync(r => r.Provenance == DataProvenance.Real && (r.CustId == Excluded || r.CustId == OtherExcluded), Ct));
+    }
+
+    /// <summary>
+    /// The restore guard (#637): until this process has reconciled Field Exclusions with the journal,
+    /// every Real Field reader refuses with <see cref="FieldExclusionUnavailableException"/> (503), and
+    /// the race-results query filter yields no Real row for a reader that doesn't ask. Demo Fields are
+    /// synthetic and stay open. The readers of <see cref="Every_Field_reader_leaves_an_excluded_Driver_out"/>,
+    /// plus the Rival comparison, which refuses before it fetches either side.
+    /// </summary>
+    [Fact]
+    public async Task Every_Field_reader_refuses_a_Real_Field_until_Field_Exclusions_are_reconciled()
+    {
+        var options = await fixture.CreateOptionsAsync(Ct);
+        var seed = await SeedAsync(options);
+        var guard = new FieldExclusionGuard();
+
+        await using (var db = Open(options, DataProvenance.Real, seed.UserId, guard))
+        {
+            Func<Task>[] readers =
+            [
+                () => new PercentileCalculationService(db, Subjects(db)).ComputeAndCacheAsync(1, 0, 1, Subject, RaceOnly, null, Ct),
+                () => new CarRecommendationService(db, Subjects(db)).GetRecommendationsAsync(1, 0, Subject, RaceOnly, null, Ct),
+                () => new WeekCarStatsService(db).GetCarsForWeekAsync(1, 0, Ct),
+                () => new SeriesService(db).GetActiveSeriesAsync(Ct),
+                () => new RivalService(db, new MappingEvidenceCache(db, null)).SuggestionsAsync(seed.UserId, Subject, Ct),
+                () => new SubsessionDetailService(db).GetAsync(FieldSubsession, Ct),
+                () => new RivalComparisonService(new DriverStatsService(new CachedIRacingClient(db, null)), db)
+                    .CompareAsync(Subject, Excluded, Ct),
+            ];
+            foreach (var read in readers)
+                Assert.Equal(FieldExclusionUnavailableException.ReadRefused,
+                    (await Assert.ThrowsAsync<FieldExclusionUnavailableException>(read)).Message);
+
+            // The backstop: a reader that doesn't ask reads no Real race result at all.
+            Assert.Empty(await db.SubsessionResults.ToListAsync(Ct));
+            Assert.Equal(8, await db.SubsessionResults.IgnoreQueryFilters().CountAsync(r => r.Provenance == DataProvenance.Real, Ct));
+        }
+
+        await using (var demo = Open(options, DataProvenance.Demo, seed.UserId, guard))
+            Assert.Equal([(1, 7), (2, 1)], (await new WeekCarStatsService(demo).GetCarsForWeekAsync(1, 0, Ct))
+                .Select(c => (c.CarId, c.EntryCount)).Order());
+
+        guard.Record(true);
+        await using (var db = Open(options, DataProvenance.Real, seed.UserId, guard))
+            Assert.Equal([(1, 7), (2, 1)], (await new WeekCarStatsService(db).GetCarsForWeekAsync(1, 0, Ct))
+                .Select(c => (c.CarId, c.EntryCount)).Order());
+
+        // A later pass that can't confirm them closes Real Field output again.
+        guard.Record(false);
+        await using (var db = Open(options, DataProvenance.Real, seed.UserId, guard))
+            await Assert.ThrowsAsync<FieldExclusionUnavailableException>(() => new WeekCarStatsService(db).GetCarsForWeekAsync(1, 0, Ct));
     }
 
     [Fact]
@@ -188,10 +240,10 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
         var requestedAt = DateTimeOffset.UtcNow.AddDays(-2);
         AdminFieldExclusionAppliedDto first, second;
         await using (var db = Open(options, DataProvenance.Real, admin))
-            first = await new FieldExclusionService(db, TimeProvider.System).ApplyAsync(
+            first = await new FieldExclusionService(db, TimeProvider.System, await JournalAsync()).ApplyAsync(
                 admin, new AdminApplyFieldExclusionRequest(Excluded, requestedAt, "  Emailed from the address on file.  "), Ct);
         await using (var db = Open(options, DataProvenance.Real, admin))
-            second = await new FieldExclusionService(db, TimeProvider.System).ApplyAsync(
+            second = await new FieldExclusionService(db, TimeProvider.System, await JournalAsync()).ApplyAsync(
                 admin, new AdminApplyFieldExclusionRequest(Excluded, requestedAt.AddDays(1), "A second request."), Ct);
 
         Assert.False(first.AlreadyApplied);
@@ -199,7 +251,7 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
         Assert.Equal((first.Id, first.AppliedAt), (second.Id, second.AppliedAt));
         await using (var db = Open(options, DataProvenance.Real, admin))
         {
-            var listed = Assert.Single(await new FieldExclusionService(db, TimeProvider.System).ListAsync(Ct));
+            var listed = Assert.Single(await new FieldExclusionService(db, TimeProvider.System, await JournalAsync()).ListAsync(Ct));
             Assert.Equal((first.Id, Excluded, "Emailed from the address on file."), (listed.Id, listed.CustomerId, listed.Note));
             Assert.Equal(requestedAt.ToUnixTimeMilliseconds(), listed.RequestedAt.ToUnixTimeMilliseconds());
             Assert.Null(listed.AppliedByAdminEmail); // The applying Admin's account isn't in this seed.
@@ -220,30 +272,210 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
         await using var db = Open(options, DataProvenance.Real, null);
         var requestedAt = daysAhead is { } days ? DateTimeOffset.UtcNow.AddDays(days) : default;
         var note = noteLength == 0 ? " " : new string('n', noteLength);
-        var refused = await Assert.ThrowsAsync<ArgumentException>(() => new FieldExclusionService(db, TimeProvider.System)
+        var journal = await JournalAsync();
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => new FieldExclusionService(db, TimeProvider.System, journal)
             .ApplyAsync(Guid.NewGuid(), new AdminApplyFieldExclusionRequest(customerId, requestedAt, note), Ct));
         Assert.StartsWith(message ?? FieldExclusionService.NoteTooLong, refused.Message);
         Assert.Empty(await db.FieldExclusions.ToListAsync(Ct));
+        Assert.Empty((await journal.ReadFieldExclusionsAsync(Ct)).Active);
     }
 
-    private static AppDbContext Open(DbContextOptions<AppDbContext> options, DataProvenance provenance, Guid? requestUser)
+    /// <summary>
+    /// The journal is written before the database (#637). When the append never happens, or happens
+    /// but its answer is lost, the apply is refused and the database records nothing. In the second
+    /// case the journal already holds the exclusion, which reconciliation puts into the database.
+    /// </summary>
+    [Theory]
+    [InlineData("field-exclusion-append-before", false)]
+    [InlineData("field-exclusion-append-after", true)]
+    public async Task An_apply_the_journal_does_not_confirm_is_refused_and_the_database_records_nothing(
+        string fault, bool journalHoldsIt)
     {
-        var db = new AppDbContext(options, new IRacingDataScope(provenance, requestUser));
+        var options = await fixture.CreateOptionsAsync(Ct);
+        var seed = await SeedAsync(options, secondWeek: true);
+        var derived = await SeedDerivedCopyAsync(options, DataProvenance.Real, seed.UserId, seed.WeekId, FieldSubsession);
+        var journal = await JournalAsync();
+        gates.SetFault(fault);
+
+        await using (var db = Open(options, DataProvenance.Real, null))
+        {
+            var refused = await Assert.ThrowsAsync<FieldExclusionUnavailableException>(() =>
+                new FieldExclusionService(db, TimeProvider.System, journal).ApplyAsync(Guid.NewGuid(),
+                    new AdminApplyFieldExclusionRequest(Excluded, DateTimeOffset.UtcNow.AddDays(-1), "Synthetic request."), Ct));
+            Assert.Equal(FieldExclusionUnavailableException.ApplyRefused, refused.Message);
+        }
+
+        gates.ClearFault(fault);
+        await using (var db = Open(options, DataProvenance.Real, seed.UserId))
+        {
+            Assert.Empty(await db.FieldExclusions.ToListAsync(Ct));
+            // The stored reading that counted the Driver is still there: nothing was invalidated.
+            Assert.Contains(derived, await db.CarPercentileResults.Select(r => r.Id).ToListAsync(Ct));
+        }
+        Assert.Equal(journalHoldsIt ? [Excluded] : [], (await journal.ReadFieldExclusionsAsync(Ct)).Active.Select(r => r.CustomerId));
+    }
+
+    /// <summary>An exclusion applied before the journal recorded them (#636 shipped first) is
+    /// journaled by the next reconciliation with its original dates, and only once.</summary>
+    [Fact]
+    public async Task Reconciliation_journals_an_active_exclusion_the_journal_lacks_and_then_changes_nothing()
+    {
+        var options = await fixture.CreateOptionsAsync(Ct);
+        await SeedAsync(options);
+        var legacy = new FieldExclusion { Id = Guid.NewGuid(), CustomerId = Excluded,
+            RequestedAt = DriverAuthorizationPolicy.DurableTime(DateTimeOffset.UtcNow.AddDays(-3)),
+            AppliedAt = DriverAuthorizationPolicy.DurableTime(DateTimeOffset.UtcNow.AddDays(-2)),
+            AppliedByAdminId = Guid.NewGuid(), Note = "Applied before #637." };
+        await using (var db = Open(options, DataProvenance.Real, null))
+        {
+            db.FieldExclusions.Add(legacy);
+            await db.SaveChangesAsync(Ct);
+        }
+        var journal = await JournalAsync();
+        var guard = new FieldExclusionGuard();
+
+        await using (var db = Open(options, DataProvenance.Real, null))
+            Assert.Equal(new(true, 0, 1), await ExternalDataCacheCleanupService.ReconcileFieldExclusionsAsync(
+                db, journal, guard, TimeProvider.System, Ct));
+        Assert.True(guard.Current);
+        Assert.Equal([FieldExclusionRecord.Apply(legacy.Id, Excluded, legacy.RequestedAt, legacy.AppliedAt)],
+            (await journal.ReadFieldExclusionsAsync(Ct)).Active);
+
+        await using (var db = Open(options, DataProvenance.Real, null))
+        {
+            Assert.Equal(new(true, 0, 0), await ExternalDataCacheCleanupService.ReconcileFieldExclusionsAsync(
+                db, journal, guard, TimeProvider.System, Ct));
+            var stored = Assert.Single(await db.FieldExclusions.ToListAsync(Ct));
+            Assert.Equal((legacy.Id, "Applied before #637."), (stored.Id, stored.Note));
+        }
+        Assert.Single((await journal.ReadFieldExclusionsAsync(Ct)).Active);
+    }
+
+    /// <summary>A pass that can't read the journal, or can't write what it lacks, leaves the
+    /// database as it was and keeps (or puts) Real Field output closed.</summary>
+    [Theory]
+    [InlineData("field-exclusion-read")]
+    [InlineData("field-exclusion-append-before")]
+    public async Task A_reconciliation_the_journal_cannot_confirm_closes_Real_Field_output(string fault)
+    {
+        var options = await fixture.CreateOptionsAsync(Ct);
+        await SeedAsync(options);
+        await using (var db = Open(options, DataProvenance.Real, null))
+        {
+            db.FieldExclusions.Add(new FieldExclusion { Id = Guid.NewGuid(), CustomerId = Excluded, RequestedAt = DateTimeOffset.UtcNow,
+                AppliedAt = DateTimeOffset.UtcNow, Note = "Not journaled yet." });
+            await db.SaveChangesAsync(Ct);
+        }
+        var journal = await JournalAsync();
+        await journal.AppendFieldExclusionAsync(FieldExclusionRecord.Apply(Guid.NewGuid(), OtherExcluded,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow), Ct);
+        var guard = new FieldExclusionGuard();
+        guard.Record(true);
+        gates.SetFault(fault);
+
+        await using (var db = Open(options, DataProvenance.Real, null))
+            Assert.Equal((false, 0, 0, nameof(FieldExclusionUnavailableException)), Shape(
+                await ExternalDataCacheCleanupService.ReconcileFieldExclusionsAsync(db, journal, guard, TimeProvider.System, Ct)));
+
+        Assert.False(guard.Current);
+        gates.ClearFault(fault);
+        await using (var db = Open(options, DataProvenance.Real, null))
+            Assert.Equal([Excluded], await db.FieldExclusions.Select(e => e.CustomerId).ToListAsync(Ct));
+        Assert.Equal([OtherExcluded], (await journal.ReadFieldExclusionsAsync(Ct)).Active.Select(r => r.CustomerId));
+    }
+
+    /// <summary>A pass the database stops, not the journal, also closes Real Field output, and names
+    /// the database's failure rather than blaming the journal.</summary>
+    [Fact]
+    public async Task A_reconciliation_the_database_stops_closes_Real_Field_output_and_names_the_failure()
+    {
+        var options = await fixture.CreateOptionsAsync(Ct);
+        var journal = await JournalAsync();
+        var guard = new FieldExclusionGuard();
+        guard.Record(true);
+        await using (var drop = new AppDbContext(options))
+            await drop.Database.EnsureDeletedAsync(Ct);
+
+        await using var db = Open(options, DataProvenance.Real, null);
+        var outcome = await ExternalDataCacheCleanupService.ReconcileFieldExclusionsAsync(db, journal, guard, TimeProvider.System, Ct);
+
+        Assert.Equal((false, 0, 0), (outcome.Reconciled, outcome.Reapplied, outcome.Journaled));
+        Assert.Equal(nameof(Npgsql.PostgresException), outcome.FailureType);
+        Assert.False(guard.Current);
+    }
+
+    /// <summary>While unreconciled, only the reconciliation is retried, every minute; the full
+    /// thirty-minute pass is never brought forward or pushed back.</summary>
+    [Theory]
+    [InlineData(true, 30, 30)]
+    [InlineData(false, 30, 1)]
+    [InlineData(false, 0.5, 0.5)]
+    [InlineData(true, 0, 0)]
+    [InlineData(false, -2, 0)]
+    public void Unreconciled_Field_Exclusions_are_retried_every_minute_until_the_next_full_pass(
+        bool reconciled, double untilFullPassMinutes, double expectedMinutes) =>
+        Assert.Equal(TimeSpan.FromMinutes(expectedMinutes),
+            ExternalDataCacheCleanupService.NextWake(reconciled, TimeSpan.FromMinutes(untilFullPassMinutes)));
+
+    private static (bool, int, int, string?) Shape(FieldExclusionReconciliation outcome) =>
+        (outcome.Reconciled, outcome.Reapplied, outcome.Journaled, outcome.FailureType);
+
+    [Fact]
+    public async Task With_no_journal_an_apply_is_refused_and_records_nothing()
+    {
+        var options = await fixture.CreateOptionsAsync(Ct);
+        await SeedAsync(options);
+
+        await using var db = Open(options, DataProvenance.Real, null);
+        await Assert.ThrowsAsync<FieldExclusionUnavailableException>(() =>
+            new FieldExclusionService(db, TimeProvider.System, new UnavailableFieldExclusionJournal()).ApplyAsync(Guid.NewGuid(),
+                new AdminApplyFieldExclusionRequest(Excluded, DateTimeOffset.UtcNow.AddDays(-1), "Synthetic request."), Ct));
+
+        Assert.Empty(await db.FieldExclusions.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task An_applied_exclusion_is_journaled_with_the_records_dates_and_nothing_of_the_Admin_or_note()
+    {
+        var options = await fixture.CreateOptionsAsync(Ct);
+        await SeedAsync(options);
+        var requestedAt = DateTimeOffset.UtcNow.AddDays(-2);
+
+        await using var db = Open(options, DataProvenance.Real, null);
+        var applied = await new FieldExclusionService(db, TimeProvider.System, await JournalAsync()).ApplyAsync(Guid.NewGuid(),
+            new AdminApplyFieldExclusionRequest(Excluded, requestedAt, "A note that stays in the database."), Ct);
+
+        var stored = await db.FieldExclusions.SingleAsync(Ct);
+        var record = Assert.Single((await (await JournalAsync()).ReadFieldExclusionsAsync(Ct)).Active);
+        Assert.Equal(FieldExclusionRecord.Apply(applied.Id, Excluded, stored.RequestedAt, stored.AppliedAt), record);
+    }
+
+    internal static AppDbContext Open(DbContextOptions<AppDbContext> options, DataProvenance provenance, Guid? requestUser,
+        FieldExclusionGuard? guard = null)
+    {
+        var db = new AppDbContext(options, new IRacingDataScope(provenance, requestUser), guard);
         DbContextFactory.InstallStoredEvidenceFixtures(db);
         return db;
     }
 
     private static SubjectDriverContext Subjects(AppDbContext db) => new(db, new FeatureFlagEligibility(db));
 
-    private static async Task ApplyAsync(DbContextOptions<AppDbContext> options, long customerId)
+    private readonly LifecycleGates gates = new();
+    private PersistedSyntheticJournal? journal;
+
+    /// <summary>This test's journal, in its own database apart from the primary one.</summary>
+    private async Task<PersistedSyntheticJournal> JournalAsync() =>
+        journal ??= await PersistedSyntheticJournal.CreateAsync(fixture, gates, Ct);
+
+    private async Task ApplyAsync(DbContextOptions<AppDbContext> options, long customerId)
     {
         await using var db = Open(options, DataProvenance.Real, null);
-        var applied = await new FieldExclusionService(db, TimeProvider.System).ApplyAsync(Guid.NewGuid(),
+        var applied = await new FieldExclusionService(db, TimeProvider.System, await JournalAsync()).ApplyAsync(Guid.NewGuid(),
             new AdminApplyFieldExclusionRequest(customerId, DateTimeOffset.UtcNow.AddDays(-1), "Synthetic request."), Ct);
         Assert.False(applied.AlreadyApplied);
     }
 
-    private sealed record Seed(Guid UserId, Guid WeekId, Guid? NextWeekId);
+    internal sealed record Seed(Guid UserId, Guid WeekId, Guid? NextWeekId);
 
     /// <summary>
     /// One Series, one current Week, one official race, stored once as Real evidence and once as Demo
@@ -252,7 +484,7 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
     /// Driver alone, at 95, in a second split. With <paramref name="secondWeek"/>, a following Week
     /// whose Field doesn't hold the excluded Driver.
     /// </summary>
-    private static async Task<Seed> SeedAsync(DbContextOptions<AppDbContext> options, bool secondWeek = false)
+    internal static async Task<Seed> SeedAsync(DbContextOptions<AppDbContext> options, bool secondWeek = false)
     {
         var userId = Guid.NewGuid();
         var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3);
@@ -264,7 +496,14 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
             : null;
         await using (var db = Open(options, DataProvenance.Real, null))
         {
-            db.FeatureFlags.Add(new() { Key = "iracing-demo", Name = "Synthetic preview", IsEnabled = true, MinimumRole = "Standard" });
+            // A migrated database already holds the flag; one made from the model doesn't.
+            if (await db.FeatureFlags.SingleOrDefaultAsync(f => f.Key == "iracing-demo", Ct) is { } demoFlag)
+            {
+                demoFlag.IsEnabled = true;
+                demoFlag.MinimumRole = "Standard";
+            }
+            else
+                db.FeatureFlags.Add(new() { Key = "iracing-demo", Name = "Synthetic preview", IsEnabled = true, MinimumRole = "Standard" });
             db.Users.Add(new ApplicationUser { Id = userId, DisplayName = "Synthetic User", UserName = "synthetic@example.invalid",
                 NormalizedUserName = "SYNTHETIC@EXAMPLE.INVALID", Email = "synthetic@example.invalid",
                 NormalizedEmail = "SYNTHETIC@EXAMPLE.INVALID", EmailConfirmed = true });
@@ -316,7 +555,7 @@ public class FieldExclusionTests(PostgreSqlFixture fixture)
     /// classified readings are Demo-only today, so the legacy <see cref="CarPercentileResult"/> stands
     /// in for a Real derived copy: invalidation follows the dependency edges, whatever the copy is.
     /// </summary>
-    private static async Task<Guid> SeedDerivedCopyAsync(DbContextOptions<AppDbContext> options, DataProvenance provenance,
+    internal static async Task<Guid> SeedDerivedCopyAsync(DbContextOptions<AppDbContext> options, DataProvenance provenance,
         Guid userId, Guid weekId, int subsessionId)
     {
         await using var db = Open(options, provenance, null);

@@ -1,4 +1,5 @@
 using ApexRacers.Api.Dtos;
+using ApexRacers.Core;
 using ApexRacers.Data;
 using ApexRacers.Data.EntityConfigurations;
 using Microsoft.EntityFrameworkCore;
@@ -10,9 +11,10 @@ namespace ApexRacers.Api.Services;
 /// request; an Admin who accepts it applies an exclusion for that Customer ID here, and the Driver
 /// leaves every Real Field from the next read (Demo Drivers are synthetic, so Demo Fields are never
 /// touched). Applying it again changes nothing. There is no lift:
-/// lifting needs the Driver's Verified Identity.
+/// lifting needs the Driver's Verified Identity. The journal records each exclusion before the
+/// database does (#637); when it can't, the apply is refused with 503 and nothing is recorded.
 /// </summary>
-public class FieldExclusionService(AppDbContext db, TimeProvider clock)
+public class FieldExclusionService(AppDbContext db, TimeProvider clock, IFieldExclusionJournal journal)
 {
     public const string CustomerIdInvalid = "Enter the Driver's iRacing Customer ID.";
     public const string RequestedAtRequired = "Enter the date the Driver asked.";
@@ -38,7 +40,7 @@ public class FieldExclusionService(AppDbContext db, TimeProvider clock)
         if (note.Length > FieldExclusionConfiguration.TextMaxLength)
             throw new ArgumentException(NoteTooLong, nameof(request));
 
-        var (exclusion, applied) = await new FieldExclusionStore(db, clock)
+        var (exclusion, applied) = await new FieldExclusionStore(db, clock, journal)
             .ApplyAsync(request.CustomerId, request.RequestedAt, adminId, note, ct);
         return new AdminFieldExclusionAppliedDto(exclusion.Id, exclusion.AppliedAt, AlreadyApplied: !applied);
     }
