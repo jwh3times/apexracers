@@ -15,6 +15,18 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.6.3] - 2026-12-21
+
+### Changed
+
+- chore: Bump `Scalar.AspNetCore` from `3.5.2` to `3.6.0` (#712)
+
+## [16.6.2] - 2026-12-21
+
+### Changed
+
+- chore(deps): Bump the `npm-minor-patch` group in `/web` with 5 updates (#711)
+
 ## [16.6.1] - 2026-12-21
 
 ### Changed
@@ -3321,7 +3333,9 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.1...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.3...HEAD
+[16.6.3]: https://github.com/jwh3times/apexracers/compare/v16.6.2...v16.6.3
+[16.6.2]: https://github.com/jwh3times/apexracers/compare/v16.6.1...v16.6.2
 [16.6.1]: https://github.com/jwh3times/apexracers/compare/v16.6.0...v16.6.1
 [16.6.0]: https://github.com/jwh3times/apexracers/compare/v16.5.8...v16.6.0
 [16.5.8]: https://github.com/jwh3times/apexracers/compare/v16.5.7...v16.5.8
