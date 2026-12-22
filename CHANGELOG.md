@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.6.5] - 2026-12-22
+
+### Changed
+
+- chore: Bump `actions/create-github-app-token` from `3.4.0` to `3.5.0` in the actions-minor-and-patch group (#714)
+
 ## [16.6.4] - 2026-12-21
 
 ### Changed
@@ -3339,7 +3345,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.4...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.5...HEAD
+[16.6.5]: https://github.com/jwh3times/apexracers/compare/v16.6.4...v16.6.5
 [16.6.4]: https://github.com/jwh3times/apexracers/compare/v16.6.3...v16.6.4
 [16.6.3]: https://github.com/jwh3times/apexracers/compare/v16.6.2...v16.6.3
 [16.6.2]: https://github.com/jwh3times/apexracers/compare/v16.6.1...v16.6.2
