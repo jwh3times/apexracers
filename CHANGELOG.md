@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.6.7] - 2026-12-25
+
+### Changed
+
+- chore: Bump `azure/login` from `3.1.0` to `3.1.1` in the actions-minor-and-patch group (#716)
+
 ## [16.6.6] - 2026-12-23
 
 ### Changed
@@ -3351,7 +3357,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.6...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.7...HEAD
+[16.6.7]: https://github.com/jwh3times/apexracers/compare/v16.6.6...v16.6.7
 [16.6.6]: https://github.com/jwh3times/apexracers/compare/v16.6.5...v16.6.6
 [16.6.5]: https://github.com/jwh3times/apexracers/compare/v16.6.4...v16.6.5
 [16.6.4]: https://github.com/jwh3times/apexracers/compare/v16.6.3...v16.6.4
