@@ -80,6 +80,8 @@ there to give any. The rest of this skill applies as written, with these differe
 - **Every place that says to stop, to ask, or to report a failure or a finding, in this skill or the
   `Guide`, returns its reason to the delivery run**, which picks the outcome. That includes a failed
   release or deploy (steps 6 and 7). Don't wait for an answer, and don't choose one for the user.
+- **The grant already answers one of them:** a closing keyword the PR does not mean (step 5) is taken
+  out of its body without asking. Then read the PR again.
 - **A merge the harness refuses is never tried again**, in any form. Return what it said.
 - **The merge stays with the session that owns the delivery run**, never a subagent. The helper cannot
   tell the two apart, because a subagent has the same session id.
