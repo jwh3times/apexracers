@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.6.9] - 2026-12-27
+
+### Changed
+
+- Take the latest shared skills and scripts from `jwh3times/skills` (#720)
+
 ## [16.6.8] - 2026-12-25
 
 ### Changed
@@ -3363,7 +3369,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.8...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.9...HEAD
+[16.6.9]: https://github.com/jwh3times/apexracers/compare/v16.6.8...v16.6.9
 [16.6.8]: https://github.com/jwh3times/apexracers/compare/v16.6.7...v16.6.8
 [16.6.7]: https://github.com/jwh3times/apexracers/compare/v16.6.6...v16.6.7
 [16.6.6]: https://github.com/jwh3times/apexracers/compare/v16.6.5...v16.6.6
