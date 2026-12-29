@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.6.13] - 2026-12-29
+
+### Changed
+
+- Merge pull request #724 from jwh3times/chore/take-skills (#724)
+
 ## [16.6.12] - 2026-12-29
 
 ### Changed
@@ -3387,7 +3393,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.12...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.13...HEAD
+[16.6.13]: https://github.com/jwh3times/apexracers/compare/v16.6.12...v16.6.13
 [16.6.12]: https://github.com/jwh3times/apexracers/compare/v16.6.11...v16.6.12
 [16.6.11]: https://github.com/jwh3times/apexracers/compare/v16.6.10...v16.6.11
 [16.6.10]: https://github.com/jwh3times/apexracers/compare/v16.6.9...v16.6.10
