@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.6.11] - 2026-12-28
+
+### Changed
+
+- chore(deps-dev): Bump `vite` from `8.4.5` to `8.4.6` in `/web` in the npm-minor-patch group (#722)
+
 ## [16.6.10] - 2026-12-27
 
 ### Changed
@@ -3375,7 +3381,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.10...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.11...HEAD
+[16.6.11]: https://github.com/jwh3times/apexracers/compare/v16.6.10...v16.6.11
 [16.6.10]: https://github.com/jwh3times/apexracers/compare/v16.6.9...v16.6.10
 [16.6.9]: https://github.com/jwh3times/apexracers/compare/v16.6.8...v16.6.9
 [16.6.8]: https://github.com/jwh3times/apexracers/compare/v16.6.7...v16.6.8
