@@ -22,7 +22,7 @@
     "@fontsource-variable/material-symbols-outlined": "^5.3.13",
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "@fontsource/sora": "^5.3.1",
+    "@fontsource/sora": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.5"
