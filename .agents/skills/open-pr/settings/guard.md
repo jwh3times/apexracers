@@ -31,12 +31,18 @@ per bullet:
 - `<regex>` — <reason>, continued on indented lines when long.
 ```
 
-A bullet may start with `*`, and its dash may be an em dash, an en dash or a hyphen. The regex is
-JavaScript's, and holds no backtick; under `Git wrappers` the backticked text is a command prefix
-instead. A malformed bullet or regex fails `node scripts/guard.mjs --check` and
-`node scripts/sync-agents.mjs --check`, naming the line; until it is fixed, the guard applies only
-its universal rules and says why in a warning on every call. The guard is accident prevention, not
-a sandbox: a rule catches a command as written, never every way to reach the same effect.
+Start each rule at the left margin. A bullet may start with `-` or `*`, and its dash may be an
+em dash, an en dash, a hyphen or two hyphens. The regex uses JavaScript syntax and contains no
+backticks. Under `Git wrappers` the backticked text is a command prefix instead.
+
+Indent only the continuation of a reason. The guard rejects indented lines that start with a
+list marker (including numbered ones) or a backticked pattern or prefix followed by a dash.
+
+For a malformed rule or regex, `node scripts/guard.mjs --check` and
+`node scripts/sync-agents.mjs --check` fail and name the line. Until you fix it, the guard
+applies only its universal rules and says why in a warning on every call. The guard helps
+prevent accidents. It provides no sandbox. A rule catches a command as written, never every
+way to reach the same effect.
 
 **During a delivery run** (the `deliver` skill), nobody is there to answer, so whatever the guard would
 have asked is denied, for the session that owns the run and its subagents. The reason still says
@@ -62,7 +68,10 @@ take `active` as `true`: a wrong denial parks a ticket, and a wrong prompt stall
   regex is matched against each simple command with its quotes removed, the prefixes that only
   run it (`VAR=x`, `env`, `sudo`) dropped, the program's path and `.exe` dropped, and its words
   joined by single spaces: `npx supabase db reset` is matched as written, so an unanchored
-  `supabase db reset` catches it. A match is denied, and the reason goes to the agent.
+  `supabase db reset` catches it. The guard also checks the commands that `xargs` and the `find`
+  actions `-exec`, `-execdir`, `-ok` and `-okdir` run. For example, `^git push\b` matches
+  `xargs git push origin` because the guard checks `git push origin` separately. A match is
+  denied, and the reason goes to the agent.
 - **Default:** none.
 - **Discover:** the **Never run** commands under `Dev stack` in `docs/agents/workspace.md`, and
   the destructive commands the README's local-development section warns about (volume deletes,
