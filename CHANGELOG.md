@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.6.14] - 2027-01-01
+
+### Changed
+
+- chore(deps): Bump `@fontsource/inter` from `5.3.2` to `6.0.0` in `/web` (#725)
+
 ## [16.6.13] - 2026-12-29
 
 ### Changed
@@ -3393,7 +3399,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.13...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.14...HEAD
+[16.6.14]: https://github.com/jwh3times/apexracers/compare/v16.6.13...v16.6.14
 [16.6.13]: https://github.com/jwh3times/apexracers/compare/v16.6.12...v16.6.13
 [16.6.12]: https://github.com/jwh3times/apexracers/compare/v16.6.11...v16.6.12
 [16.6.11]: https://github.com/jwh3times/apexracers/compare/v16.6.10...v16.6.11
