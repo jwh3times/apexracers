@@ -17,7 +17,9 @@ A delivery run's grant covers the pull requests it opens.
 ```
 
 Write the sentence as prose. The script ignores comments, fenced code and blocks indented by
-four or more spaces (a tab counts as four).
+four or more spaces (a tab counts as four). When a list item starts with a heading such as
+`10. # Example`, count those spaces from the column of the `#`. Prose aligned with the `#`
+can grant a run. An example indented four spaces further cannot.
 Where the guide lets a merge happen only when the user asks for it or names the pull request, put the
 sentence right after that rule, so the two do not contradict each other.
 
