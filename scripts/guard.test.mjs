@@ -653,10 +653,20 @@ test("indirect checkout checks unknown file names against a dirty worktree", () 
   assert.equal(bash("xargs -I X git -c user.name=X checkout topic", { git: DIRTY }), null);
 });
 
+// Existing behavior. Depth eight is allowed and depth nine is the first refusal.
 test("the guard visits exactly eight levels of launched commands", () => {
   const at = (depth) => splitCommands("xargs ".repeat(depth) + "git status");
   assert.equal(at(8).at(-1).program, "git");
   assert.throws(() => at(9), /commands nested too deeply/);
+});
+
+// Coverage of mixed operators. Removing the extra increment for an unmatched <<
+// in scanClose was equivalent cleanup. The <<< branch already ran first, so the
+// second < cannot start another << and visiting it changes no scanner state.
+test("a substitution can mix a here-string and a quoted heredoc", () => {
+  const input = "x=$(cat <<<word; cat <<'END'\n)\nEND\n)";
+  assert.deepEqual(splitCommands(input).map((command) => command.program), ["cat", "cat"]);
+  assert.deepEqual(rules(bash(input + "\ngit push -f")), ["D5"]);
 });
 
 test("256 a multiline here-string in a substitution leaves later commands intact", () => {
