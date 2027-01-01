@@ -15,6 +15,12 @@ section, so some older tags have none.
 
 No unreleased changes.
 
+## [16.6.16] - 2027-01-01
+
+### Changed
+
+- chore(deps): Bump `@fontsource/jetbrains-mono` from `5.3.1` to `6.0.1` in `/web` (#730)
+
 ## [16.6.15] - 2027-01-01
 
 ### Changed
@@ -3405,7 +3411,8 @@ Initial release — the version currently deployed to production
   policy.
 - Licensed under the GNU Affero General Public License v3.0.
 
-[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.15...HEAD
+[Unreleased]: https://github.com/jwh3times/apexracers/compare/v16.6.16...HEAD
+[16.6.16]: https://github.com/jwh3times/apexracers/compare/v16.6.15...v16.6.16
 [16.6.15]: https://github.com/jwh3times/apexracers/compare/v16.6.14...v16.6.15
 [16.6.14]: https://github.com/jwh3times/apexracers/compare/v16.6.13...v16.6.14
 [16.6.13]: https://github.com/jwh3times/apexracers/compare/v16.6.12...v16.6.13
