@@ -21,7 +21,7 @@
   "dependencies": {
     "@fontsource-variable/material-symbols-outlined": "^6.0.0",
     "@fontsource/inter": "^6.0.0",
-    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^6.0.1",
     "@fontsource/sora": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
