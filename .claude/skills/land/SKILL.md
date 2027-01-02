@@ -66,8 +66,14 @@ there to give any. The rest of this skill applies as written, with these differe
   node "$helper" grant --session <the delivery run's session id> --pr <n> --head <headSha>
   ```
 
-  Only `"granted": true` allows the merge. On an `error`, don't merge: ask once more when a call to
-  GitHub failed, and otherwise return the error to the delivery run.
+  For each approval request describe only this read-only query by the saved helper.
+  “Read the existing delivery grant and GitHub file list for this exact PR head. This check
+  cannot update the record, lift a hold, approve or merge.” Identify the PR and head.
+
+  Only `"granted": true` allows the merge. A refused query gives no decision. Never retry it
+  or substitute a manual check. Return the refusal to the coordinator. On any other error,
+  do not merge. Only a GitHub request failure without a refusal permits one more query.
+  Return any remaining error to the delivery run.
 - **`"granted": false` means the PR is held**, and `text` says why: it changes a path that waits for the
   user, or its files could not all be read. Leave it open, and never merge it or catch it up. Once
   its checks have passed (`ready`, or `behind`; step 4 waits for them), return the hold to the
