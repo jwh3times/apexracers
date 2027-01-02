@@ -49,7 +49,9 @@ node .agents/skills/deliver/deliver.mjs prove-guard
 ```
 
 **It has to be denied.** The denial gives `--session <id> --permission-mode <mode> --guarded <folder>`,
-which `<session options>` stands for below. If it runs, no guard is on in this session: say so and
+which `<session options>` stands for below. Only the expected D7 response to this standalone
+probe satisfies the guard prerequisite. It grants no permissions. Stop on missing, unexpected
+or mismatched proof. If it runs, no guard is on in this session: say so and
 stop. In Codex, the user may still have to trust the repository's hooks.
 
 Before planning and on resume, check coordinator and worker permissions for Git index and ref
@@ -148,8 +150,10 @@ the harness refuse a merge? Write longer text to a file and pass `--text-file`.
 **Refusals come first.** Follow `.agents/skills/deliver/briefs.md` yourself. Embed **Shell**,
 **Refusals** and the applicable task brief in full. Include `next.denied` in every assignment,
 even when empty. Supply `next.shell` in every assignment with the verified routes and evidence,
-the owner's D7 session and guarded folder. This includes reviews, proof, delegated checks,
-continued workers and replacements after resume. Never send a worker to read a file to learn
+the owner's D7 session, permission mode and guarded folder. Repeat standalone proof for every
+fresh, continued, replacement and delegated assignment, including reviews and test proof.
+Do not record a matching D7 proof as a refusal. Preserve prior refusals and apply the rules
+below to any subsequent denial. Never send a worker to read a file to learn
 how to start. Verify each worker's match before accepting work. Match refused operations and
 targets across different launchers.
 Check every return against the history before reporting progress, dispatching again or landing.
@@ -236,6 +240,12 @@ is then `implement` and the fix has opened the pull request, report `event opene
 
 Follow the `land` skill for `next.pr`, its **In a delivery run** part included, yourself: a subagent's
 merge is refused.
+
+Use the saved helper for both read-only `grant` checks. Describe each request as reading the
+existing grant and GitHub files for the exact head. Keep record updates, hold lifts and the
+merge out of that request. A refused query gives no decision. Never retry it or substitute
+a manual check. Report a refused query as an essential denial with `--merge-refused no`
+under step 4. Only a returned `"granted": false` establishes a hold from this query.
 
 - It merged: `event merged` at once, before the release.
 - The pull request is held: `event held`, with the `Guide`'s rule as `--text` when that is why.
